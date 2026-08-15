@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 import importlib as _importlib
 import typing as _typing
 
