@@ -2,7 +2,7 @@ import dataclasses
 import typing
 
 from ..abc import retry_
-from ...asyncio import composer_
+from ...asyncio import composing
 
 
 @typing.runtime_checkable
@@ -31,7 +31,7 @@ class Composed[**ParamT, RetT](composer_.Composed[ParamT, RetT], retry_.Composed
 
 @typing.final
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Retry[**ParamT = ..., RetT = typing.Any](composer_.Composer[ParamT, RetT], retry_.Composer[ParamT, RetT]):
+class Retry[**ParamT = ..., RetT = typing.Any](composer_.Composing[ParamT, RetT], retry_.Composer[ParamT, RetT]):
     Composee: typing.ClassVar = Composee
     Connect: typing.ClassVar = Connect
     Exit: typing.ClassVar = Exit

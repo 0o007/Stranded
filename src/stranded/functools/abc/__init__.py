@@ -1,9 +1,9 @@
 from __future__ import annotations
 
-import importlib as _importlib
-import typing as _typing
+import importlib
+import typing
 
-if _typing.TYPE_CHECKING:
+if typing.TYPE_CHECKING:
     from . import herd_
     from .herd_ import Herd
     from . import lru_cache_
@@ -14,16 +14,16 @@ if _typing.TYPE_CHECKING:
     from .throttle_ import Throttle
 
 
-def __getattr__(name: str) -> _typing.Any:
+def __getattr__(name: str) -> typing.Any:
     match name:
-        case 'herd_': return _importlib.import_module('.herd_', __name__)
-        case 'Herd': return _importlib.import_module('.herd_', __name__).Herd
-        case 'lru_cache_': return _importlib.import_module('.lru_cache_', __name__)
-        case 'LruCache': return _importlib.import_module('.lru_cache_', __name__).LruCache
-        case 'retry_': return _importlib.import_module('.retry_', __name__)
-        case 'Retry': return _importlib.import_module('.retry_', __name__).Retry
-        case 'throttle_': return _importlib.import_module('.throttle_', __name__)
-        case 'Throttle': return _importlib.import_module('.throttle_', __name__).Throttle
+        case 'herd_': return importlib.import_module('.herd_', __name__)
+        case 'Herd': return importlib.import_module('.herd_', __name__).Herd
+        case 'lru_cache_': return importlib.import_module('.lru_cache_', __name__)
+        case 'LruCache': return importlib.import_module('.lru_cache_', __name__).LruCache
+        case 'retry_': return importlib.import_module('.retry_', __name__)
+        case 'Retry': return importlib.import_module('.retry_', __name__).Retry
+        case 'throttle_': return importlib.import_module('.throttle_', __name__)
+        case 'Throttle': return importlib.import_module('.throttle_', __name__).Throttle
         case _: raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 

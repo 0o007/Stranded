@@ -3,7 +3,7 @@ import dataclasses
 import typing
 
 from ..abc import lru_cache_
-from ...asyncio import composer_
+from ...asyncio import composing
 
 
 Raise = composer_.Raise
@@ -75,7 +75,7 @@ class Composed[**ParamT, RetT](composer_.Composed[ParamT, RetT], lru_cache_.Comp
 
 @typing.final
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class LruCache[**ParamT = ..., RetT = typing.Any](composer_.Composer[ParamT, RetT], lru_cache_.Composer[ParamT, RetT]):
+class LruCache[**ParamT = ..., RetT = typing.Any](composer_.Composing[ParamT, RetT], lru_cache_.Composer[ParamT, RetT]):
     Composee: typing.ClassVar = Composee
     Connect: typing.ClassVar = Connect
     Exit: typing.ClassVar = Exit  # type: ignore[assignment]

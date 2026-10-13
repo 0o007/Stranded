@@ -3,7 +3,7 @@ import dataclasses
 import typing
 
 from ..abc import throttle_
-from ...asyncio import composer_
+from ...asyncio import composing
 
 type _Condition = asyncio.Condition
 
@@ -62,7 +62,7 @@ class Composed[**ParamT, RetT](composer_.Composed[ParamT, RetT], throttle_.Compo
 
 @typing.final
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Throttle[**ParamT = ..., RetT = typing.Any](composer_.Composer[ParamT, RetT], throttle_.Composer[ParamT, RetT]):
+class Throttle[**ParamT = ..., RetT = typing.Any](composer_.Composing[ParamT, RetT], throttle_.Composer[ParamT, RetT]):
     Composee: typing.ClassVar = Composee
     Connect: typing.ClassVar = Connect
     Exit: typing.ClassVar = Exit

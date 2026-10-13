@@ -5,9 +5,6 @@ import dataclasses
 import typing
 import weakref
 
-from ...abc import composer_
-
-
 type GenerateKey = typing.Callable[..., Key]
 type Key = typing.Hashable
 
@@ -87,7 +84,7 @@ class Composed[**ParamT, RetT](composer_.Composed[ParamT, RetT], abc.ABC):
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Herd[**ParamT, RetT](composer_.Composer[ParamT, RetT], abc.ABC):
+class Herd[**ParamT, RetT](composer_.Composing[ParamT, RetT], abc.ABC):
     @property
     @abc.abstractmethod
     def future_t(self) -> type: ...

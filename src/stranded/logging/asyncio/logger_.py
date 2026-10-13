@@ -1,7 +1,7 @@
 import dataclasses
 import typing
 
-from ...asyncio import composer_
+from ...asyncio import composing
 from ..abc import logger_
 
 @typing.runtime_checkable
@@ -30,7 +30,7 @@ class Composed[**ParamT, RetT](composer_.Composed[ParamT, RetT], logger_.Compose
 
 @typing.final
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Logger[**ParamT, RetT](composer_.Composer[ParamT, RetT], logger_.Composer[ParamT, RetT]):
+class Logger[**ParamT, RetT](composer_.Composing[ParamT, RetT], logger_.Composer[ParamT, RetT]):
     Composee: typing.ClassVar = Composee
     Connect: typing.ClassVar = Connect
     Exit: typing.ClassVar = Exit  # type: ignore[assignment]

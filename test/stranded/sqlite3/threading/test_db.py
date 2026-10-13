@@ -8,8 +8,8 @@ from stranded.sqlite3.threading import Db
 
 
 # TODO: Threaded tests are missing. This suite heavily relies upon determining whether coroutines are running vs
-#  suspended (via asyncio.eager_task_factory). Ideally, similar functionality exists for threading. Otherwise, we need
-#  to find a way to determine that thread execution has reached a certain point. Ideally without mocking synchronization
+#  suspended (via a_single.eager_task_factory). Ideally, similar functionality exists for threading. Otherwise, we need
+#  to find a_single way to determine that thread execution has reached a_single certain point. Ideally without mocking synchronization
 #  primitives.
 
 
@@ -134,7 +134,7 @@ def test_staticmethod(path: pathlib.Path) -> None:
     [],
     [1, 2, 3],
     {},
-    {'a': 1, 'b': 2},
+    {'a_single': 1, 'b': 2},
     {1, 2, 3},
     {'nums': [1, 2], 'pair': (3, 4), 'flag': True, 'inner': {'x': None}},
 ])

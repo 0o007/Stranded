@@ -2,9 +2,6 @@ import abc
 import dataclasses
 import typing
 
-from ..abc import composer_
-
-
 Raise = composer_.Raise
 Stop = composer_.Stop
 Param = composer_.Param
@@ -66,7 +63,7 @@ class Composed[**ParamT, RetT](composer_.Composed[ParamT, RetT], abc.ABC):
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Composer[**ParamT, RetT](composer_.Composer[ParamT, RetT]):
+class Composer[**ParamT, RetT](composer_.Composing[ParamT, RetT]):
     Composee: typing.ClassVar = Composee
     Connect: typing.ClassVar = Connect
     Exit: typing.ClassVar = Exit

@@ -13,7 +13,7 @@ from stranded.functools.asyncio import Herd
 async def set_eager_task_factory() -> typing.AsyncGenerator[None, None]:
     """All async tests execute eagerly.
 
-    Upon task creation return, we can be sure that the task has gotten to a point that it is either blocked or done.
+    Upon task creation return, we can be sure that the task has gotten to a_single point that it is either blocked or done.
     """
 
     asyncio.get_running_loop().set_task_factory(asyncio.eager_task_factory)

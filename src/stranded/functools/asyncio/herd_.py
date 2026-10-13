@@ -3,7 +3,7 @@ import dataclasses
 import typing
 
 from ..abc import herd_
-from ...asyncio import composer_
+from ...asyncio import composing
 
 
 Raise = composer_.Raise
@@ -72,7 +72,7 @@ class Composed[**ParamT, RetT](composer_.Composed[ParamT, RetT], herd_.Composed[
 
 @typing.final
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Herd[**ParamT = ..., RetT = typing.Any](composer_.Composer[ParamT, RetT], herd_.Herd[ParamT, RetT]):
+class Herd[**ParamT = ..., RetT = typing.Any](composer_.Composing[ParamT, RetT], herd_.Herd[ParamT, RetT]):
     Composee: typing.ClassVar = Composee
     Connect: typing.ClassVar = Connect
     Exit: typing.ClassVar = Exit  # type: ignore[assignment]

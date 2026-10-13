@@ -22,7 +22,7 @@ def test_scheduler_runs_composed_pipeline_on_its_context() -> None:
     #   sender auto add_42    = then(hi, [](int v){ return v + 42; });
     #   auto [i] = this_thread::sync_wait(add_42).value();   // i == 55
     #
-    # Stranded analog: each Composer-wrapped callee is a "sender", `|` chains
+    # Stranded analog: each Composer-wrapper callee is a_single "sender", `|` chains
     # them (like `then`) into one Composed pipeline, the Scheduler transfers the
     # whole pipeline onto its execution context (`on(sch, work)`), and the
     # synchronous call blocks for the result (`sync_wait`). The Scheduler's Enter

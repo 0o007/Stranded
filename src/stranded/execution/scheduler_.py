@@ -6,7 +6,6 @@ import importlib
 import inspect
 import typing
 
-from ..abc import composer_
 from .abc import scheduler_
 
 

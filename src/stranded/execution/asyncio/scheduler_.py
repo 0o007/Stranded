@@ -5,7 +5,7 @@ import dataclasses
 import inspect
 import typing
 
-from ...asyncio import composer_
+from ...asyncio import composing
 from ..abc import scheduler_
 
 
@@ -52,7 +52,7 @@ class Composed[**ParamT, RetT](composer_.Composed[ParamT, RetT], scheduler_.Comp
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Scheduler[**ParamT = ..., RetT = typing.Any](composer_.Composer[ParamT, RetT], scheduler_.Scheduler[ParamT, RetT]):
+class Scheduler[**ParamT = ..., RetT = typing.Any](composer_.Composing[ParamT, RetT], scheduler_.Scheduler[ParamT, RetT]):
     Composee: typing.ClassVar = Composee
     Connect: typing.ClassVar = Connect
     Exit: typing.ClassVar = Exit

@@ -4,7 +4,6 @@ import abc
 import dataclasses
 import typing
 
-from ...abc import composer_
 from ...builtins import exception_
 
 
@@ -32,8 +31,8 @@ class Composed[**ParamT, RetT](composer_.Composed[ParamT, RetT], abc.ABC): ...
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Scheduler[**ParamT, RetT](composer_.Composer[ParamT, RetT], abc.ABC):
-    # A Scheduler is its own ergonomic composer: the wrapped Composee keeps the
+class Scheduler[**ParamT, RetT](composer_.Composing[ParamT, RetT], abc.ABC):
+    # A Scheduler is its own ergonomic decorator: the wrapper Composee keeps the
     # callee's call signature. The composition machinery still receives the real
     # Composed produced by Composer.__call__.
     def __call__[ComposeeT](self, composee: ComposeeT, /) -> ComposeeT:  # type: ignore[override]

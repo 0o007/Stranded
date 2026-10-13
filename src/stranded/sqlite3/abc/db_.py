@@ -9,8 +9,6 @@ import sqlite3
 import threading
 import typing
 
-from ...abc import composer_
-
 type GenerateKey = typing.Callable[..., Key]
 type Key = typing.Hashable
 
@@ -106,7 +104,7 @@ type ComposedT[**ParamT, RetT] = Composed[ParamT, RetT]
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Db[**ParamT, RetT](composer_.Composer[ParamT, RetT], abc.ABC):
+class Db[**ParamT, RetT](composer_.Composing[ParamT, RetT], abc.ABC):
     type Version = str
 
     deserialize: typing.Callable[[str], RetT] = ast.literal_eval

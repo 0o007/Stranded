@@ -6,10 +6,9 @@ import enum
 import inspect
 import typing
 
-from stranded import types
+from ... import types
 
-from stranded.abc import composer_
-from stranded.builtins import exception_
+from ...builtins import exception_
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
@@ -499,7 +498,7 @@ class Composed[**ParamT, RetT](composer_.Composed[ParamT, RetT], abc.ABC):
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class ArgumentParser[**ParamT, RetT](composer_.Composer[ParamT, RetT], abc.ABC):
+class ArgumentParser[**ParamT, RetT](composer_.Composing[ParamT, RetT], abc.ABC):
     type HT = typing.Annotated[bool, 'Print help and exit.']
     type LogLevelT = typing.Annotated[
         typing.Literal['INFO', 'DEBUG', 'WARNING', 'ERROR', 'CRITICAL'],

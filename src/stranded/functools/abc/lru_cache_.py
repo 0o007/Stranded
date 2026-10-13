@@ -9,7 +9,6 @@ import typing
 import weakref
 import sys
 
-from ...abc import composer_
 from ...builtins import exception_
 
 
@@ -31,7 +30,7 @@ class Ref[T](weakref.ref[T]):
     """Weak reference to a memoized argument that evicts its cache entry when the referent dies.
 
     Hashes and compares like the referent while the referent is alive, so that `Key`s built from
-    equal arguments are equal. The referent's hash is cached at construction, which keeps the key
+    equal arguments are equal. The referent's hash is cached t construction, which keeps the key
     hashable - and therefore removable from the cache - after the referent is gone.
     """
     __slots__ = ('future_by_key', 'key')
@@ -181,7 +180,7 @@ class Composed[**ParamT, RetT](composer_.Composed[ParamT, RetT], abc.ABC):
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class LruCache[**ParamT, RetT](composer_.Composer[ParamT, RetT], abc.ABC):
+class LruCache[**ParamT, RetT](composer_.Composing[ParamT, RetT], abc.ABC):
     size: int = sys.maxsize
 
     @property

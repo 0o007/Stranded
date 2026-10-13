@@ -2,7 +2,7 @@ import dataclasses
 import inspect
 import typing
 
-from ...asyncio import composer_
+from ...asyncio import composing
 from ..abc import argument_parser_
 
 @typing.runtime_checkable
@@ -38,7 +38,7 @@ class Composed[**ParamT, RetT](composer_.Composed[ParamT, RetT], argument_parser
 
 @typing.final
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class ArgumentParser[**ParamT = ..., RetT = typing.Any](composer_.Composer[ParamT, RetT], argument_parser_.Composer[ParamT, RetT]):
+class ArgumentParser[**ParamT = ..., RetT = typing.Any](composer_.Composing[ParamT, RetT], argument_parser_.Composer[ParamT, RetT]):
     Composee: typing.ClassVar = Composee
     Connect: typing.ClassVar = Connect
     Exit: typing.ClassVar = Exit

@@ -76,7 +76,7 @@ def test_merged_merges_signatures() -> None:
 
     assert (foo | bar).to_signature() == ArgumentParser.Signature(  # type: ignore[operator]
         required_positional_parameter_by_name={
-            'a': ArgumentParser.Signature.RequiredPositionalParameter(name='a', t=int),
+            'a_single': ArgumentParser.Signature.RequiredPositionalParameter(name='a_single', t=int),
             'f': ArgumentParser.Signature.RequiredPositionalParameter(name='f', t=int),
             'g': ArgumentParser.Signature.RequiredPositionalParameter(name='g', t=int),
         },
@@ -110,7 +110,7 @@ def test_merged_requires_matching_annotations() -> None:
         return locals()
 
     @ArgumentParser()
-    def baz(a: typing.Annotated[int, "An a to set"]) -> dict[str, object]:
+    def baz(a: typing.Annotated[int, "An a_single to set"]) -> dict[str, object]:
         return locals()
 
     @ArgumentParser()
@@ -166,7 +166,7 @@ def test_signature_to_short_str() -> None:
     ) -> dict[str, int]: return locals()
 
     assert (foo | bar).to_signature().to_short_str() == (  # type: ignore[operator]
-        '--d <d> --i <i> [--c <c(1)>] [--e <e(2)>] [--h <h(3)>] [--j <j(4)>] <a> <f> <g> [<b(0)>]'
+        '--d <d> --i <i> [--c <c(1)>] [--e <e(2)>] [--h <h(3)>] [--j <j(4)>] <a_single> <f> <g> [<b(0)>]'
     )
 
 
@@ -174,7 +174,7 @@ def test_signature_to_long_str() -> None:
 
     @ArgumentParser()
     def foo(
-        a: typing.Annotated[int, 'Sets a.'],
+        a: typing.Annotated[int, 'Sets a_single.'],
         b: typing.Annotated[int, 'Sets b.'] = 0,
         /,
         c: typing.Annotated[int, 'Sets c.'] = 1,
@@ -214,9 +214,9 @@ def test_signature_to_long_str() -> None:
         [--j <j(4)>]
             type: int
             Sets j.
-        <a>
+        <a_single>
             type: int
-            Sets a.
+            Sets a_single.
         <f>
             type: int
             Sets f.
@@ -262,7 +262,7 @@ def test_call_parses_int() -> None:
     @ArgumentParser()
     def foo(a: int) -> dict[str, int]: return locals()
 
-    assert foo(*'1'.split()) == {'a': 1}  # type: ignore[arg-type]
+    assert foo(*'1'.split()) == {'a_single': 1}  # type: ignore[arg-type]
 
 
 def test_call_calls_merged_argument_parsers() -> None:
@@ -281,7 +281,7 @@ def test_call_parses_args() -> None:
     calls: list[dict[str, object]] = []
 
     @ArgumentParser()
-    def foo(a: int) -> None: calls.append({'a': a})
+    def foo(a: int) -> None: calls.append({'a_single': a})
 
     @ArgumentParser()
     def bar(*args: str) -> None: calls.append({'args': args})
@@ -289,7 +289,7 @@ def test_call_parses_args() -> None:
     (foo | bar)(*'1 2 --b 3.0 --c 4.0'.split())  # type: ignore[operator]
 
     assert calls == [
-        {'a': 1},
+        {'a_single': 1},
         {'args': ('2', '--b', '3.0', '--c', '4.0')},
     ]
 
@@ -299,7 +299,7 @@ def test_call_parses_kwargs() -> None:
     calls: list[dict[str, object]] = []
 
     @ArgumentParser()
-    def foo(a: int) -> None: calls.append({'a': a})
+    def foo(a: int) -> None: calls.append({'a_single': a})
 
     @ArgumentParser()
     def bar(**kwargs: int) -> None: calls.append({'kwargs': kwargs})
@@ -307,7 +307,7 @@ def test_call_parses_kwargs() -> None:
     (foo | bar)(*'--b 2 --c 3 1'.split())  # type: ignore[operator]
 
     assert calls == [
-        {'a': 1},
+        {'a_single': 1},
         {'kwargs': {'b': 2, 'c': 3}},
     ]
 
@@ -317,7 +317,7 @@ def test_call_parses_args_and_kwargs() -> None:
     calls: list[dict[str, object]] = []
 
     @ArgumentParser()
-    def foo(a: int) -> None: calls.append({'a': a})
+    def foo(a: int) -> None: calls.append({'a_single': a})
 
     @ArgumentParser()
     def bar(*args: str) -> None: calls.append({'args': args})
@@ -328,7 +328,7 @@ def test_call_parses_args_and_kwargs() -> None:
     (foo | bar | baz)(*'--b 3.0 --c 4.0 1 2'.split())  # type: ignore[operator]
 
     assert calls == [
-        {'a': 1},
+        {'a_single': 1},
         {'args': ('2',)},
         {'kwargs': {'b': 3.0, 'c': 4.0}},
     ]
@@ -353,20 +353,20 @@ def test_args_passed_to_subcommand() -> None:
     @ArgumentParser()
     def baz(**kwargs: float) -> None: calls.append({'kwargs': kwargs})
 
-    foo(*'--a 3.0 --b 4.0 bar'.split())  # type: ignore[arg-type]
+    foo(*'--a_single 3.0 --b 4.0 bar'.split())  # type: ignore[arg-type]
 
     assert calls == [
         {'subcommand': 'bar'},
-        {'args': ('--a', '3.0', '--b', '4.0')},
+        {'args': ('--a_single', '3.0', '--b', '4.0')},
     ]
 
     calls = []
 
-    foo(*'--a 3.0 --b 4.0 baz'.split())  # type: ignore[arg-type]
+    foo(*'--a_single 3.0 --b 4.0 baz'.split())  # type: ignore[arg-type]
 
     assert calls == [
         {'subcommand': 'baz'},
-        {'kwargs': {'a': 3.0, 'b': 4.0}},
+        {'kwargs': {'a_single': 3.0, 'b': 4.0}},
     ]
 
 
@@ -420,7 +420,7 @@ async def test_asyncio_runs_threading() -> None:
     calls: list[dict[str, object]] = []
 
     @ArgumentParser()
-    def foo(a: int) -> None: calls.append({'a': a})
+    def foo(a: int) -> None: calls.append({'a_single': a})
 
     @ArgumentParser()
     async def bar(b: int) -> None: calls.append({'b': b})
@@ -428,7 +428,7 @@ async def test_asyncio_runs_threading() -> None:
     await (foo | bar)(*'1 2'.split())  # type: ignore[operator]
 
     assert calls == [
-        {'a': 1},
+        {'a_single': 1},
         {'b': 2},
     ]
 
@@ -438,7 +438,7 @@ def test_threading_runs_asyncio() -> None:
     calls: list[dict[str, object]] = []
 
     @ArgumentParser()
-    async def foo(a: int) -> None: calls.append({'a': a})
+    async def foo(a: int) -> None: calls.append({'a_single': a})
 
     @ArgumentParser()
     def bar(b: int) -> None: calls.append({'b': b})
@@ -446,7 +446,7 @@ def test_threading_runs_asyncio() -> None:
     (foo | bar)(*'1 2'.split())  # type: ignore[operator]
 
     assert calls == [
-        {'a': 1},
+        {'a_single': 1},
         {'b': 2},
     ]
 
@@ -455,11 +455,11 @@ def test_dict_is_parsed() -> None:
     calls: list[dict[str, object]] = []
 
     @ArgumentParser()
-    def foo(a: dict[int, str]) -> None: calls.append({'a': a})
+    def foo(a: dict[int, str]) -> None: calls.append({'a_single': a})
 
     foo(*shlex.split(r'''"{1: 'foo'}"'''))  # type: ignore[arg-type]
 
-    assert calls == [{'a': {1: 'foo'}}]
+    assert calls == [{'a_single': {1: 'foo'}}]
 
 
 def test_required_subcommand_does_not_fail_earlier_parsers() -> None:
@@ -497,12 +497,12 @@ def test_resolves_unresolved_type_hints() -> None:
         *,
         a: "typing.Annotated[bool, 'Print help and exit.']" = False,
     ) -> None:
-        calls.append({'a': a})
+        calls.append({'a_single': a})
 
-    foo(*'-a'.split())
+    foo(*'-a_single'.split())
 
     assert calls == [
-        {'a': True},
+        {'a_single': True},
     ]
 
 

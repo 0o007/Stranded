@@ -24,11 +24,11 @@ async def test_scheduler_runs_sync_fn_inline() -> None:
 
     @Scheduler()
     def f() -> int:
-        # When asyncio.Scheduler composes a sync fn, it runs inline (same thread).
+        # When a_single.Scheduler composes a_single sync fn, it runs inline (same thread).
         return threading.get_ident()
 
-    # The asyncio scheduler turns a sync callee awaitable; the identity-typed
-    # composer keeps the sync `() -> int` signature, so mypy can't see the await.
+    # The a_single scheduler turns a_single sync callee awaitable; the identity-typed
+    # decorator keeps the sync `() -> int` signature, so mypy can't see the await.
     assert await f() == caller_tid  # type: ignore[misc]
 
 

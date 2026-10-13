@@ -7,7 +7,6 @@ import sys
 import typing
 import weakref
 
-from ...abc import composer_
 from ...builtins import exception_
 
 
@@ -86,7 +85,7 @@ class Composed[**ParamT, RetT](composer_.Composed[ParamT, RetT], abc.ABC):
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Throttle[**ParamT, RetT](composer_.Composer[ParamT, RetT], abc.ABC):
+class Throttle[**ParamT, RetT](composer_.Composing[ParamT, RetT], abc.ABC):
     # How many callees are allowed through concurrently before additional callees become waiters.
     max_running: int = sys.maxsize
 

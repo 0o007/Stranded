@@ -1,7 +1,7 @@
 import dataclasses
 import typing
 
-from ...asyncio import composer_
+from ...asyncio import composing
 from ..abc import db_
 
 
@@ -31,7 +31,7 @@ class Composed[**ParamT, RetT](composer_.Composed[ParamT, RetT], db_.Composed[Pa
 
 @typing.final
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Db[**ParamT = ..., RetT = typing.Any](composer_.Composer[ParamT, RetT], db_.Composer[ParamT, RetT]):
+class Db[**ParamT = ..., RetT = typing.Any](composer_.Composing[ParamT, RetT], db_.Composer[ParamT, RetT]):
     Composee: typing.ClassVar = Composee
     Connect: typing.ClassVar = Connect
     Exit: typing.ClassVar = Exit

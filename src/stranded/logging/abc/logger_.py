@@ -6,7 +6,6 @@ import inspect
 import logging
 import typing
 
-from ...abc import composer_
 from ...builtins import exception_
 
 
@@ -84,7 +83,7 @@ class Composed[**ParamT, RetT](composer_.Composed[ParamT, RetT], abc.ABC): ...
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Logger[**ParamT, RetT](composer_.Composer[ParamT, RetT], abc.ABC):
+class Logger[**ParamT, RetT](composer_.Composing[ParamT, RetT], abc.ABC):
     call_level: Level = 'DEBUG'
     exception_level: Level = 'ERROR'
     none_level: Level = 'WARNING'
