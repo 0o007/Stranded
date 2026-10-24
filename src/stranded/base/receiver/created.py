@@ -6,11 +6,8 @@ from .. import decoratee
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True, slots=True)
-class BaseWrappedCreated[**Param, Ret]:
-    decoratee_t: decoratee.T[Param, Ret]
+class T[**P, R]:
+    decoratee_t: decoratee.T[P, R]
 
-    def __call__(self, *args: Param.args, **kwargs: Param.kwargs) -> Ret:
+    def __call__(self, *args: P.args, **kwargs: P.kwargs) -> R:
         ...
-
-
-T = BaseWrappedCreated

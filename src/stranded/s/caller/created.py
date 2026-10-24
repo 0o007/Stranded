@@ -2,15 +2,12 @@ __all__ = ['T']
 
 import typing
 
-from .. import cached, excepter, returner
+from .. import excepter, F, returner
 
 
-class BaseSCallerCreated[**Param, Ret](typing.Protocol):
+class T[**P, R](typing.Protocol):
     def __call__(
         self,
-        *param_args: Param.args,
-        **param_kwargs: Param.kwargs,
-    ) -> tuple[excepter.created.T[Param, Ret], returner.created.T[Param, Ret]] | cached.T[Param, Ret]: ...
-
-
-type T[**Param, Ret] = BaseSCallerCreated[Param, Ret]
+        *p_args: P.args,
+        **p_kwargs: P.kwargs,
+    ) -> tuple[excepter.created.T[P, R], returner.created.T[P, R]] | F[[], R]: ...

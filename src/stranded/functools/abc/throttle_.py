@@ -21,22 +21,22 @@ class State:
 
 
 @typing.runtime_checkable
-class Composee[**ParamT, RetT](composer_.Composee[ParamT, RetT], typing.Protocol): ...
+class Composee[**PT, RT](composer_.Composee[PT, RT], typing.Protocol): ...
 
 
-Param = composer_.Param
+P = composer_.P
 Raise = composer_.Raise
 Return = composer_.Return
 Stop = composer_.Stop
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Connect[**ParamT, RetT](composer_.Connect[ParamT, RetT], abc.ABC): ...
+class Connect[**PT, RT](composer_.Connect[PT, RT], abc.ABC): ...
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Exit[**ParamT, RetT](composer_.Exit[ParamT, RetT], abc.ABC):
-    def __call__(self, value: composer_.ValueT[ParamT, RetT], /) -> composer_.StackT:
+class Exit[**PT, RT](composer_.Exit[PT, RT], abc.ABC):
+    def __call__(self, value: composer_.ValueT[PT, RT], /) -> composer_.StackT:
         state = self.enter.state  # type: ignore[attr-defined]
         if isinstance(value, Raise) and state.num_running <= state.cap_running:
             state.cap_running //= 2
@@ -54,23 +54,23 @@ class Exit[**ParamT, RetT](composer_.Exit[ParamT, RetT], abc.ABC):
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Enter[**ParamT, RetT](composer_.Enter[ParamT, RetT], abc.ABC):
+class Enter[**PT, RT](composer_.Enter[PT, RT], abc.ABC):
     # Per-composition state lives on the Enter now that Enter/Exit no longer reach Composed.
     # Exit reads it back through self.enter; __get__ reinstalls a fresh-state Enter per instance.
     state: State = dataclasses.field(default_factory=State)
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Composed[**ParamT, RetT](composer_.Composed[ParamT, RetT], abc.ABC):
+class Composed[**PT, RT](composer_.Composed[PT, RT], abc.ABC):
     # Enters rather than whole bound compositions: a bound composition holds the bound composee,
     # which refers back to the instance that keys it here, and so would outlive it forever.
     enter_by_instance: weakref.WeakKeyDictionary[
-        composer_.Instance, composer_.EnterT[ParamT, RetT],
+        composer_.Instance, composer_.EnterT[PT, RT],
     ] = dataclasses.field(default_factory=weakref.WeakKeyDictionary)
     lock: threading.Lock = dataclasses.field(default_factory=threading.Lock)
 
     @typing.override
-    def create_enter(self, instance: composer_.Instance) -> composer_.EnterT[ParamT, RetT]:
+    def create_enter(self, instance: composer_.Instance) -> composer_.EnterT[PT, RT]:
         with self.lock:
             if (enter := self.enter_by_instance.get(instance)) is not None:
                 return enter
@@ -85,7 +85,7 @@ class Composed[**ParamT, RetT](composer_.Composed[ParamT, RetT], abc.ABC):
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Throttle[**ParamT, RetT](composer_.Composing[ParamT, RetT], abc.ABC):
+class Throttle[**PT, RT](composer_.Composing[PT, RT], abc.ABC):
     # How many callees are allowed through concurrently before additional callees become waiters.
     max_running: int = sys.maxsize
 

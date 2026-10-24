@@ -1,3 +1,8 @@
-__all__ = ['cached', 'caller', 'fn', 'excepter', 'returner', 'subordinator']
+__all__ = ['caller', 'excepter', 'F', 'returner', 'subordinator']
 
-lazy from . import cached, caller, fn, excepter, returner, subordinator
+lazy from . import caller, excepter, returner, subordinator
+
+import typing
+
+
+type F[**P, R] = typing.Callable[P, R]

@@ -11,48 +11,48 @@ from ..abc import scheduler_
 
 Raise = composer_.Raise
 Stop = composer_.Stop
-Param = composer_.Param
+P = composer_.P
 Return = composer_.Return
 
 
 @typing.runtime_checkable
-class Composee[**ParamT, RetT](composer_.Composee[ParamT, RetT], scheduler_.Composee[ParamT, RetT], typing.Protocol): ...
+class Composee[**PT, RT](composer_.Composee[PT, RT], scheduler_.Composee[PT, RT], typing.Protocol): ...
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Connect[**ParamT, RetT](composer_.Connect[ParamT, RetT], scheduler_.Connect[ParamT, RetT]): ...
+class Connect[**PT, RT](composer_.Connect[PT, RT], scheduler_.Connect[PT, RT]): ...
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Exit[**ParamT, RetT](composer_.Exit[ParamT, RetT], scheduler_.Exit[ParamT, RetT]): ...
+class Exit[**PT, RT](composer_.Exit[PT, RT], scheduler_.Exit[PT, RT]): ...
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Enter[**ParamT, RetT](composer_.Enter[ParamT, RetT], scheduler_.Enter[ParamT, RetT]):
+class Enter[**PT, RT](composer_.Enter[PT, RT], scheduler_.Enter[PT, RT]):
     @typing.overload  # type: ignore[override]
-    async def __call__(self, value: Param[ParamT], /) -> tuple[composer_.Exit[ParamT, RetT], composer_.Composee[ParamT, RetT]]: ...
+    async def __call__(self, value: P[PT], /) -> tuple[composer_.Exit[PT, RT], composer_.Composee[PT, RT]]: ...
     @typing.overload
-    async def __call__(self, value: Raise | Return[RetT] | Stop, /) -> tuple[()]: ...
+    async def __call__(self, value: Raise | Return[RT] | Stop, /) -> tuple[()]: ...
     async def __call__(
-        self, value: Param[ParamT] | Raise | Return[RetT] | Stop, /,
-    ) -> tuple[composer_.Exit[ParamT, RetT], composer_.Composee[ParamT, RetT]] | tuple[()]:
-        if not isinstance(value, Param):
+        self, value: P[PT] | Raise | Return[RT] | Stop, /,
+    ) -> tuple[composer_.Exit[PT, RT], composer_.Composee[PT, RT]] | tuple[()]:
+        if not isinstance(value, P):
             return ()
-        scheduler: Scheduler[ParamT, RetT] = typing.cast('Scheduler[ParamT, RetT]', self.composer)
+        scheduler: Scheduler[PT, RT] = typing.cast('Scheduler[PT, RT]', self.composer)
         inner = self.composee
 
         async def wrapped(*args: typing.Any, **kwargs: typing.Any) -> typing.Any:
             return await scheduler.submit_async(inner, args, kwargs)
 
-        return self.composer.Exit(enter=self), typing.cast(composer_.Composee[ParamT, RetT], wrapped)
+        return self.composer.Exit(enter=self), typing.cast(composer_.Composee[PT, RT], wrapped)
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Composed[**ParamT, RetT](composer_.Composed[ParamT, RetT], scheduler_.Composed[ParamT, RetT]): ...
+class Composed[**PT, RT](composer_.Composed[PT, RT], scheduler_.Composed[PT, RT]): ...
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Scheduler[**ParamT = ..., RetT = typing.Any](composer_.Composing[ParamT, RetT], scheduler_.Scheduler[ParamT, RetT]):
+class Scheduler[**PT = ..., RT = typing.Any](composer_.Composing[PT, RT], scheduler_.Scheduler[PT, RT]):
     Composee: typing.ClassVar = Composee
     Connect: typing.ClassVar = Connect
     Exit: typing.ClassVar = Exit
@@ -63,24 +63,24 @@ class Scheduler[**ParamT = ..., RetT = typing.Any](composer_.Composing[ParamT, R
 
     def submit_sync(
         self,
-        fn: typing.Callable[..., typing.Any],
+        f: typing.Callable[..., typing.Any],
         args: tuple[typing.Any, ...],
         kwargs: dict[str, typing.Any],
     ) -> typing.Any:
-        if inspect.iscoroutinefunction(fn):
-            return asyncio.run(fn(*args, **kwargs))
-        return fn(*args, **kwargs)
+        if inspect.iscoroutinefunction(f):
+            return asyncio.run(f(*args, **kwargs))
+        return f(*args, **kwargs)
 
     async def submit_async(
         self,
-        fn: typing.Callable[..., typing.Any],
+        f: typing.Callable[..., typing.Any],
         args: tuple[typing.Any, ...],
         kwargs: dict[str, typing.Any],
     ) -> typing.Any:
-        if inspect.iscoroutinefunction(fn):
-            coro = fn(*args, **kwargs)
+        if inspect.iscoroutinefunction(f):
+            coro = f(*args, **kwargs)
             if self.loop is None or self.loop is asyncio.get_running_loop():
                 return await asyncio.ensure_future(coro)
             future = asyncio.run_coroutine_threadsafe(coro, self.loop)
             return await asyncio.wrap_future(future)
-        return fn(*args, **kwargs)
+        return f(*args, **kwargs)

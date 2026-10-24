@@ -11,27 +11,27 @@ class Exception(exception_.Exception): ...  # noqa
 
 
 @typing.runtime_checkable
-class Composee[**ParamT, RetT](composer_.Composee[ParamT, RetT], typing.Protocol): ...
+class Composee[**PT, RT](composer_.Composee[PT, RT], typing.Protocol): ...
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Connect[**ParamT, RetT](composer_.Connect[ParamT, RetT], abc.ABC): ...
+class Connect[**PT, RT](composer_.Connect[PT, RT], abc.ABC): ...
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Exit[**ParamT, RetT](composer_.Exit[ParamT, RetT], abc.ABC): ...
+class Exit[**PT, RT](composer_.Exit[PT, RT], abc.ABC): ...
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Enter[**ParamT, RetT](composer_.Enter[ParamT, RetT], abc.ABC): ...
+class Enter[**PT, RT](composer_.Enter[PT, RT], abc.ABC): ...
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Composed[**ParamT, RetT](composer_.Composed[ParamT, RetT], abc.ABC): ...
+class Composed[**PT, RT](composer_.Composed[PT, RT], abc.ABC): ...
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Scheduler[**ParamT, RetT](composer_.Composing[ParamT, RetT], abc.ABC):
+class Scheduler[**PT, RT](composer_.Composing[PT, RT], abc.ABC):
     # A Scheduler is its own ergonomic decorator: the wrapper Composee keeps the
     # callee's call signature. The composition machinery still receives the real
     # Composed produced by Composer.__call__.
@@ -44,7 +44,7 @@ class Scheduler[**ParamT, RetT](composer_.Composing[ParamT, RetT], abc.ABC):
     @abc.abstractmethod
     def submit_sync(
         self,
-        fn: typing.Callable[..., typing.Any],
+        f: typing.Callable[..., typing.Any],
         args: tuple[typing.Any, ...],
         kwargs: dict[str, typing.Any],
     ) -> typing.Any: ...
@@ -52,7 +52,7 @@ class Scheduler[**ParamT, RetT](composer_.Composing[ParamT, RetT], abc.ABC):
     @abc.abstractmethod
     async def submit_async(
         self,
-        fn: typing.Callable[..., typing.Any],
+        f: typing.Callable[..., typing.Any],
         args: tuple[typing.Any, ...],
         kwargs: dict[str, typing.Any],
     ) -> typing.Any: ...

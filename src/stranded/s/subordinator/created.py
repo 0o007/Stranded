@@ -5,61 +5,58 @@ import types
 import typing
 import weakref
 
-from .. import cached, caller, excepter, fn, returner
+from .. import caller, excepter, F, returner
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True, slots=True)
-class BaseSSubordinatorCreated[**Param, Ret]:
+class T[**P, R]:
     caller_creating_ts_tuple: tuple[caller.creating.T, ...]
-    caller_created_ts_tuple: tuple[caller.created.T[Param, Ret], ...]
-    caller_created_ts_tuple_by_instance: weakref.WeakKeyDictionary[object, tuple[caller.created.T[Param, Ret], ...]] = (
+    caller_created_ts_tuple: tuple[caller.created.T[P, R], ...]
+    caller_created_ts_tuple_by_instance: weakref.WeakKeyDictionary[object, tuple[caller.created.T[P, R], ...]] = (
         dataclasses.field(default_factory=weakref.WeakKeyDictionary)
     )
-    fn_t: fn.T[Param, Ret]
+    f: F[P, R]
 
-    def __call__(self, *param_args: Param.args, **param_kwargs: Param.kwargs) -> Ret:
-        excepter_t_returner_t_tuples: list[tuple[excepter.created.T[Param, Ret], returner.created.T[Param, Ret]]] = []
-        cached_t: cached.T[Param, Ret] | None = None
+    def __call__(self, *p_args: P.args, **p_kwargs: P.kwargs) -> R:
+        excepter_t_returner_t_tuples: list[tuple[excepter.created.T[P, R], returner.created.T[P, R]]] = []
+        f: F[[], R] | None = None
         for caller_created_t in self.caller_created_ts_tuple:
-            match caller_created_t(*param_args, **param_kwargs):
+            match caller_created_t(*p_args, **p_kwargs):
                 case (excepter_t, returner_t):
                     excepter_t_returner_t_tuples.append((excepter_t, returner_t))
-                case cached_t:
+                case f:
                     break
         try:
-            ret = self.fn_t(*param_args, **param_kwargs) if cached_t is None else cached_t()
+            r = self.f(*p_args, **p_kwargs) if f is None else f()
         except BaseException as base_exception:
             for excepter_t, _ in excepter_t_returner_t_tuples:
                 excepter_t(base_exception=base_exception)
             raise
         else:
             for _, returner_t in excepter_t_returner_t_tuples:
-                returner_t(ret=ret)
-            return ret
+                returner_t(r=r)
+            return r
 
     @typing.overload
     def __get__(self, instance: None, owner: type[object] | None = None) -> typing.Self: ...
 
     @typing.overload
-    def __get__[Instance, **BoundParam](
-        self: BaseSSubordinatorCreated[typing.Concatenate[Instance, BoundParam], Ret],
+    def __get__[Instance, **BoundP](
+        self: T[typing.Concatenate[Instance, BoundP], R],
         instance: Instance,
         owner: type[object] | None = None,
-    ) -> BaseSSubordinatorCreated[BoundParam, Ret]: ...
+    ) -> T[BoundP, R]: ...
 
-    def __get__(self, instance: object, owner: type[object] | None = None) -> BaseSSubordinatorCreated[..., Ret]:
+    def __get__(self, instance: object, owner: type[object] | None = None) -> T[..., R]:
         if instance is None:
             return self
         if (caller_created_ts_tuple := self.caller_created_ts_tuple_by_instance.get(instance)) is None:
             caller_created_ts_tuple = self.caller_created_ts_tuple_by_instance.setdefault(
                 instance,
-                tuple(caller_creating_t.to_created_t(fn_t=self.fn_t) for caller_creating_t in self.caller_creating_ts_tuple),
+                tuple(caller_creating_t.to_created_t(f=self.f) for caller_creating_t in self.caller_creating_ts_tuple),
             )
         return dataclasses.replace(
             self,
             caller_created_ts_tuple=caller_created_ts_tuple,
-            fn_t=typing.cast(fn.T[Param, Ret], types.MethodType(self.fn_t, instance)),
+            f=typing.cast(F[P, R], types.MethodType(self.f, instance)),
         )
-
-
-T = BaseSSubordinatorCreated

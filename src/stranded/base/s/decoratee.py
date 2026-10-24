@@ -3,12 +3,9 @@ __all__ = ['T']
 import typing
 
 
-class BaseSDecoratee[**Param, Ret](typing.Protocol):
+class T[**P, R](typing.Protocol):
     __doc__: str
     __name__: str
     __module__: str
 
-    def __call__(self, *param_args: Param.args, **param_kwargs: Param.kwargs) -> Ret: ...
-
-
-type T[**Param, Ret] = BaseSDecoratee[Param, Ret]
+    def __call__(self, *p_args: P.args, **p_kwargs: P.kwargs) -> R: ...

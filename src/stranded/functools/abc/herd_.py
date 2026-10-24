@@ -11,15 +11,15 @@ type Key = typing.Hashable
 
 Raise = composer_.Raise
 Stop = composer_.Stop
-Param = composer_.Param
+P = composer_.P
 Return = composer_.Return
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Future[RetT](abc.ABC):
+class Future[RT](abc.ABC):
 
     @abc.abstractmethod
-    def set_value(self, value: Return[RetT] | Raise | Stop) -> None: ...
+    def set_value(self, value: Return[RT] | Raise | Stop) -> None: ...
 
     @abc.abstractmethod
     def __call__(self, *args: typing.Any, **kwargs: typing.Any) -> typing.Any: ...
@@ -29,31 +29,31 @@ class Future[RetT](abc.ABC):
 
 
 @typing.runtime_checkable
-class Composee[**ParamT, RetT](composer_.Composee[ParamT, RetT], typing.Protocol): ...
+class Composee[**PT, RT](composer_.Composee[PT, RT], typing.Protocol): ...
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Connect[**ParamT, RetT](composer_.Connect[ParamT, RetT], abc.ABC): ...
+class Connect[**PT, RT](composer_.Connect[PT, RT], abc.ABC): ...
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Exit[**ParamT, RetT, FutureT](composer_.Exit[ParamT, RetT], abc.ABC):
+class Exit[**PT, RT, FutureT](composer_.Exit[PT, RT], abc.ABC):
     future: FutureT
     key: Key
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Enter[**ParamT, RetT, FutureT](composer_.Enter[ParamT, RetT], abc.ABC):
+class Enter[**PT, RT, FutureT](composer_.Enter[PT, RT], abc.ABC):
     # The in-flight-call cache lives on the Enter now that Enter/Exit no longer reach Composed.
     future_by_key: dict[Key, FutureT] = dataclasses.field(default_factory=dict)
 
     @staticmethod
-    def create_key(*args: ParamT.args, **kwargs: ParamT.kwargs) -> Key:
+    def create_key(*args: PT.args, **kwargs: PT.kwargs) -> Key:
         return tuple(args), tuple(sorted([*kwargs.items()]))
 
     def _dispatch(
-        self, *args: ParamT.args, **kwargs: ParamT.kwargs,
-    ) -> tuple[Exit[ParamT, RetT, Future[RetT]], Composee[ParamT, RetT]] | tuple[Future[RetT]]:
+        self, *args: PT.args, **kwargs: PT.kwargs,
+    ) -> tuple[Exit[PT, RT, Future[RT]], Composee[PT, RT]] | tuple[Future[RT]]:
         key = self.create_key(*args, **kwargs)
         future = self.future_by_key.get(key)
         match future is None:
@@ -66,15 +66,15 @@ class Enter[**ParamT, RetT, FutureT](composer_.Enter[ParamT, RetT], abc.ABC):
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Composed[**ParamT, RetT](composer_.Composed[ParamT, RetT], abc.ABC):
+class Composed[**PT, RT](composer_.Composed[PT, RT], abc.ABC):
     # Enters rather than whole bound compositions: a bound composition holds the bound composee,
     # which refers back to the instance that keys it here, and so would outlive it forever.
     enter_by_instance: weakref.WeakKeyDictionary[
-        composer_.Instance, composer_.EnterT[ParamT, RetT],
+        composer_.Instance, composer_.EnterT[PT, RT],
     ] = dataclasses.field(default_factory=weakref.WeakKeyDictionary)
 
     @typing.override
-    def create_enter(self, instance: composer_.Instance) -> composer_.EnterT[ParamT, RetT]:
+    def create_enter(self, instance: composer_.Instance) -> composer_.EnterT[PT, RT]:
         if (enter := self.enter_by_instance.get(instance)) is not None:
             return enter
         match self.enter:
@@ -84,7 +84,7 @@ class Composed[**ParamT, RetT](composer_.Composed[ParamT, RetT], abc.ABC):
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Herd[**ParamT, RetT](composer_.Composing[ParamT, RetT], abc.ABC):
+class Herd[**PT, RT](composer_.Composing[PT, RT], abc.ABC):
     @property
     @abc.abstractmethod
     def future_t(self) -> type: ...

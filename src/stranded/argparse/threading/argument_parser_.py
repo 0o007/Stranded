@@ -9,38 +9,38 @@ from ...threading import composer_
 from ..abc import argument_parser_
 
 @typing.runtime_checkable
-class Composee[**ParamT, RetT](composer_.Composee[ParamT, RetT], argument_parser_.Composee[ParamT, RetT], typing.Protocol): ...
+class Composee[**PT, RT](composer_.Composee[PT, RT], argument_parser_.Composee[PT, RT], typing.Protocol): ...
 
 
 @typing.final
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Connect[**ParamT, RetT](composer_.Connect[ParamT, RetT], argument_parser_.Connect[ParamT, RetT]): ...
+class Connect[**PT, RT](composer_.Connect[PT, RT], argument_parser_.Connect[PT, RT]): ...
 
 
 @typing.final
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Exit[**ParamT, RetT](composer_.Exit[ParamT, RetT], argument_parser_.Exit[ParamT, RetT]): ...
+class Exit[**PT, RT](composer_.Exit[PT, RT], argument_parser_.Exit[PT, RT]): ...
 
 
 @typing.final
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Enter[**ParamT, RetT](composer_.Enter[ParamT, RetT], argument_parser_.Enter[ParamT, RetT]): ...
+class Enter[**PT, RT](composer_.Enter[PT, RT], argument_parser_.Enter[PT, RT]): ...
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Composed[**ParamT, RetT](composer_.Composed[ParamT, RetT], argument_parser_.Composed[ParamT, RetT]):
-    def __call__(self, *argv: str) -> RetT:  # type: ignore[override]
-        ret = None
+class Composed[**PT, RT](composer_.Composed[PT, RT], argument_parser_.Composed[PT, RT]):
+    def __call__(self, *argv: str) -> RT:  # type: ignore[override]
+        r = None
         for call in super(composer_.Composed, self).__call__(*argv):
-            ret = call()
-            if inspect.iscoroutine(ret):
-                ret = asyncio.run(ret)
-        return ret  # type: ignore[return-value]
+            r = call()
+            if inspect.iscoroutine(r):
+                r = asyncio.run(r)
+        return r  # type: ignore[return-value]
 
 
 @typing.final
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class ArgumentParser[**ParamT = ..., RetT = typing.Any](composer_.Composer[ParamT, RetT], argument_parser_.Composer[ParamT, RetT]):
+class ArgumentParser[**PT = ..., RT = typing.Any](composer_.Composer[PT, RT], argument_parser_.Composer[PT, RT]):
     Composee: typing.ClassVar = Composee
     Connect: typing.ClassVar = Connect
     Exit: typing.ClassVar = Exit

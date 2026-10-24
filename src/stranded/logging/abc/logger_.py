@@ -16,24 +16,24 @@ class Exception(exception_.Exception): ...  # noqa
 
 
 @typing.runtime_checkable
-class Composee[**ParamT, RetT](composer_.Composee[ParamT, RetT], typing.Protocol): ...
+class Composee[**PT, RT](composer_.Composee[PT, RT], typing.Protocol): ...
 
 
-Param = composer_.Param
+P = composer_.P
 Raise = composer_.Raise
 Return = composer_.Return
 Stop = composer_.Stop
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Connect[**ParamT, RetT](composer_.Connect[ParamT, RetT], abc.ABC): ...
+class Connect[**PT, RT](composer_.Connect[PT, RT], abc.ABC): ...
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Exit[**ParamT, RetT](composer_.Exit[ParamT, RetT], abc.ABC):
+class Exit[**PT, RT](composer_.Exit[PT, RT], abc.ABC):
     bound_arguments: inspect.BoundArguments
 
-    def __call__(self, value: composer_.ValueT[ParamT, RetT], /) -> composer_.StackT:
+    def __call__(self, value: composer_.ValueT[PT, RT], /) -> composer_.StackT:
         match value:
             case Raise() as raise_:
                 logging.getLogger(f'{self.enter.composee.__module__}.{self.enter.composee.__name__}').log(
@@ -43,10 +43,10 @@ class Exit[**ParamT, RetT](composer_.Exit[ParamT, RetT], abc.ABC):
                     self.bound_arguments.arguments,
                     raise_.exc_val,
                 )
-            case Return(ret=ret):
+            case Return(r=r):
                 level = (
                     self.enter.composer.none_level  # type: ignore[attr-defined]
-                    if ret is None
+                    if r is None
                     else self.enter.composer.return_level  # type: ignore[attr-defined]
                 )
                 logging.getLogger(f'{self.enter.composee.__module__}.{self.enter.composee.__name__}').log(
@@ -54,18 +54,18 @@ class Exit[**ParamT, RetT](composer_.Exit[ParamT, RetT], abc.ABC):
                     '%s :: %s -> %s',
                     inspect.signature(self.enter.composee),
                     self.bound_arguments.arguments,
-                    ret,
+                    r,
                 )
 
         return ()
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Enter[**ParamT, RetT](composer_.Enter[ParamT, RetT], abc.ABC):
-    def __call__(self, value: composer_.ValueT[ParamT, RetT], /) -> composer_.StackT:
+class Enter[**PT, RT](composer_.Enter[PT, RT], abc.ABC):
+    def __call__(self, value: composer_.ValueT[PT, RT], /) -> composer_.StackT:
         match value:
-            case Param() as param_:
-                bound_arguments = inspect.signature(self.composee).bind(*param_.args, **param_.kwargs)
+            case P() as p_:
+                bound_arguments = inspect.signature(self.composee).bind(*p_.args, **p_.kwargs)
 
                 logging.getLogger(f'{self.composee.__module__}.{self.composee.__name__}').log(
                     logging.getLevelNamesMapping()[self.composer.call_level],  # type: ignore[attr-defined]
@@ -79,11 +79,11 @@ class Enter[**ParamT, RetT](composer_.Enter[ParamT, RetT], abc.ABC):
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Composed[**ParamT, RetT](composer_.Composed[ParamT, RetT], abc.ABC): ...
+class Composed[**PT, RT](composer_.Composed[PT, RT], abc.ABC): ...
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Logger[**ParamT, RetT](composer_.Composing[ParamT, RetT], abc.ABC):
+class Logger[**PT, RT](composer_.Composing[PT, RT], abc.ABC):
     call_level: Level = 'DEBUG'
     exception_level: Level = 'ERROR'
     none_level: Level = 'WARNING'

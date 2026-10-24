@@ -5,7 +5,7 @@ import typing
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Composer[**ParamT, RetT](composer_.Composing[ParamT, RetT]):
+class Composer[**PT, RT](composer_.Composing[PT, RT]):
     # Stub bindings for the agnostic dispatcher — never instantiated, since
     # __call__ delegates to the asyncio/threading concrete Composer.
     Composee: typing.ClassVar = composer_.Composee

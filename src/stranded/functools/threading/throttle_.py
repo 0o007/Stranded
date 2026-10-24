@@ -10,10 +10,10 @@ type _Condition = threading.Condition
 
 
 @typing.runtime_checkable
-class Composee[**ParamT, RetT](composer_.Composee[ParamT, RetT], throttle_.Composee[ParamT, RetT], typing.Protocol): ...
+class Composee[**PT, RT](composer_.Composee[PT, RT], throttle_.Composee[PT, RT], typing.Protocol): ...
 
 
-Param = composer_.Param
+P = composer_.P
 Raise = composer_.Raise
 Return = composer_.Return
 Stop = composer_.Stop
@@ -21,26 +21,26 @@ Stop = composer_.Stop
 
 @typing.final
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Connect[**ParamT, RetT](composer_.Connect[ParamT, RetT], throttle_.Connect[ParamT, RetT]): ...
+class Connect[**PT, RT](composer_.Connect[PT, RT], throttle_.Connect[PT, RT]): ...
 
 
 @typing.final
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Exit[**ParamT, RetT](composer_.Exit[ParamT, RetT], throttle_.Exit[ParamT, RetT]):
-    def __call__(self, value: composer_.ValueT[ParamT, RetT], /) -> composer_.StackT:
+class Exit[**PT, RT](composer_.Exit[PT, RT], throttle_.Exit[PT, RT]):
+    def __call__(self, value: composer_.ValueT[PT, RT], /) -> composer_.StackT:
         with self.enter.condition:  # type: ignore[attr-defined]
             return super().__call__(value)
 
 
 @typing.final
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Enter[**ParamT, RetT](composer_.Enter[ParamT, RetT], throttle_.Enter[ParamT, RetT]):
+class Enter[**PT, RT](composer_.Enter[PT, RT], throttle_.Enter[PT, RT]):
     condition: _Condition = dataclasses.field(default_factory=threading.Condition)
 
-    def __call__(self, value: composer_.ValueT[ParamT, RetT], /) -> composer_.StackT:
+    def __call__(self, value: composer_.ValueT[PT, RT], /) -> composer_.StackT:
         # TODO: this is mostly duplicate with the asyncio version. Try to consolidate.
         match value:
-            case Param():
+            case P():
                 state = self.state
                 with self.condition:
                     if state.num_waiting >= self.composer.max_waiting:  # type: ignore[attr-defined]
@@ -58,12 +58,12 @@ class Enter[**ParamT, RetT](composer_.Enter[ParamT, RetT], throttle_.Enter[Param
 
 @typing.final
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Composed[**ParamT, RetT](composer_.Composed[ParamT, RetT], throttle_.Composed[ParamT, RetT]): ...
+class Composed[**PT, RT](composer_.Composed[PT, RT], throttle_.Composed[PT, RT]): ...
 
 
 @typing.final
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Throttle[**ParamT = ..., RetT = typing.Any](composer_.Composer[ParamT, RetT], throttle_.Composer[ParamT, RetT]):
+class Throttle[**PT = ..., RT = typing.Any](composer_.Composer[PT, RT], throttle_.Composer[PT, RT]):
     Composee: typing.ClassVar = Composee
     Connect: typing.ClassVar = Connect
     Exit: typing.ClassVar = Exit

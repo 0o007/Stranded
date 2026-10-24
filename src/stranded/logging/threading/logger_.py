@@ -5,32 +5,32 @@ from ...threading import composer_
 from ..abc import logger_
 
 @typing.runtime_checkable
-class Composee[**ParamT, RetT](composer_.Composee[ParamT, RetT], logger_.Composee[ParamT, RetT], typing.Protocol): ...
+class Composee[**PT, RT](composer_.Composee[PT, RT], logger_.Composee[PT, RT], typing.Protocol): ...
 
 
 @typing.final
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Connect[**ParamT, RetT](composer_.Connect[ParamT, RetT], logger_.Connect[ParamT, RetT]): ...
+class Connect[**PT, RT](composer_.Connect[PT, RT], logger_.Connect[PT, RT]): ...
 
 
 @typing.final
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Exit[**ParamT, RetT](composer_.Exit[ParamT, RetT], logger_.Exit[ParamT, RetT]): ...
+class Exit[**PT, RT](composer_.Exit[PT, RT], logger_.Exit[PT, RT]): ...
 
 
 @typing.final
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Enter[**ParamT, RetT](composer_.Enter[ParamT, RetT], logger_.Enter[ParamT, RetT]): ...
+class Enter[**PT, RT](composer_.Enter[PT, RT], logger_.Enter[PT, RT]): ...
 
 
 @typing.final
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Composed[**ParamT, RetT](composer_.Composed[ParamT, RetT], logger_.Composed[ParamT, RetT]): ...
+class Composed[**PT, RT](composer_.Composed[PT, RT], logger_.Composed[PT, RT]): ...
 
 
 @typing.final
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Logger[**ParamT, RetT](composer_.Composer[ParamT, RetT], logger_.Composer[ParamT, RetT]):
+class Logger[**PT, RT](composer_.Composer[PT, RT], logger_.Composer[PT, RT]):
     Composee: typing.ClassVar = Composee
     Connect: typing.ClassVar = Connect
     Exit: typing.ClassVar = Exit  # type: ignore[assignment]

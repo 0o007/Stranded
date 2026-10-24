@@ -3,8 +3,5 @@ __all__ = ['T']
 import typing
 
 
-class BaseAReturnerCreated[**Param, Ret](typing.Protocol):
-    async def __call__(self, *, ret: Ret) -> None: ...
-
-
-type T[**Param, Ret] = BaseAReturnerCreated[Param, Ret]
+class T[**P, R](typing.Protocol):
+    async def __call__(self, *, r: R) -> None: ...

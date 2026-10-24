@@ -25,7 +25,7 @@ def _dispatch(self: scheduler_.Scheduler[typing.Any, typing.Any], target: typing
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Scheduler[**ParamT, RetT](scheduler_.Scheduler[ParamT, RetT]):
+class Scheduler[**PT, RT](scheduler_.Scheduler[PT, RT]):
     Composee: typing.ClassVar = composer_.Composee
     Connect: typing.ClassVar = composer_.Connect
     Exit: typing.ClassVar = composer_.Exit
@@ -40,7 +40,7 @@ class Scheduler[**ParamT, RetT](scheduler_.Scheduler[ParamT, RetT]):
 
     def submit_sync(
         self,
-        fn: typing.Callable[..., typing.Any],
+        f: typing.Callable[..., typing.Any],
         args: tuple[typing.Any, ...],
         kwargs: dict[str, typing.Any],
     ) -> typing.Any:
@@ -48,7 +48,7 @@ class Scheduler[**ParamT, RetT](scheduler_.Scheduler[ParamT, RetT]):
 
     async def submit_async(
         self,
-        fn: typing.Callable[..., typing.Any],
+        f: typing.Callable[..., typing.Any],
         args: tuple[typing.Any, ...],
         kwargs: dict[str, typing.Any],
     ) -> typing.Any:

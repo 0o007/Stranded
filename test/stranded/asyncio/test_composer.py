@@ -4,7 +4,7 @@ import typing
 
 import pytest
 
-from stranded.asyncio.composing import Composing
+from stranded.asyncio import composing
 from stranded.base import decorator as abc_composer
 
 
@@ -12,17 +12,17 @@ from stranded.base import decorator as abc_composer
 async def test_or_calls_each_composee() -> None:
     calls: list[tuple[str, int]] = []
 
-    @Composing()
+    @composing.T()
     async def foo(v: int) -> int:
         calls.append(('foo', v))
         return v + 1
 
-    @Composing()
+    @composing.T()
     async def bar(v: int) -> int:
         calls.append(('bar', v))
         return v * 10
 
-    @Composing()
+    @composing.T()
     async def baz(v: int) -> int:
         calls.append(('baz', v))
         return v - 3
@@ -35,13 +35,13 @@ async def test_or_calls_each_composee() -> None:
 
 @pytest.mark.asyncio
 async def test_composed_or_extends_with_composed() -> None:
-    @Composing()
+    @composing.T()
     async def foo(v: int) -> int: return v + 1
 
-    @Composing()
+    @composing.T()
     async def bar(v: int) -> int: return v * 10
 
-    @Composing()
+    @composing.T()
     async def baz(v: int) -> int: return v - 3
 
     composed = (foo | bar) | baz
@@ -50,16 +50,16 @@ async def test_composed_or_extends_with_composed() -> None:
 
 @pytest.mark.asyncio
 async def test_composed_or_extends_with_composed() -> None:
-    @Composing()
+    @composing.T()
     async def foo(v: int) -> int: return v + 1
 
-    @Composing()
+    @composing.T()
     async def bar(v: int) -> int: return v * 10
 
-    @Composing()
+    @composing.T()
     async def baz(v: int) -> int: return v - 3
 
-    @Composing()
+    @composing.T()
     async def qux(v: int) -> int: return v + 100
 
     composed = (foo | bar) | (baz | qux)
@@ -68,7 +68,7 @@ async def test_composed_or_extends_with_composed() -> None:
 
 @pytest.mark.asyncio
 async def test_composee_exception_propagates() -> None:
-    @Composing()
+    @composing.T()
     async def boom() -> None:
         raise ValueError('boom')
 
@@ -80,11 +80,11 @@ async def test_composee_exception_propagates() -> None:
 async def test_raise_skips_downstream_composee() -> None:
     inner_called = False
 
-    @Composing()
+    @composing.T()
     async def boom(v: int) -> int:
         raise ValueError('boom')
 
-    @Composing()
+    @composing.T()
     async def inner(v: int) -> int:
         nonlocal inner_called
         inner_called = True
@@ -109,7 +109,7 @@ async def test_raise_dataclass_carries_exception() -> None:
 
 @pytest.mark.asyncio
 async def test_composee_stop_propagates() -> None:
-    @Composing()
+    @composing.T()
     async def cancelled() -> None:
         raise abc_composer.Stop()
 
@@ -121,11 +121,11 @@ async def test_composee_stop_propagates() -> None:
 async def test_stop_skips_downstream_composee() -> None:
     inner_called = False
 
-    @Composing()
+    @composing.T()
     async def cancelled(v: int) -> int:
         raise abc_composer.Stop()
 
-    @Composing()
+    @composing.T()
     async def inner(v: int) -> int:
         nonlocal inner_called
         inner_called = True
@@ -141,7 +141,7 @@ async def test_stop_skips_downstream_composee() -> None:
 async def test_stop_is_not_caught_by_except_exception() -> None:
     swallowed = False
 
-    @Composing()
+    @composing.T()
     async def cancelled() -> None:
         nonlocal swallowed
         try:
@@ -160,7 +160,7 @@ async def test_method() -> None:
 
     class Foo:
 
-        @Composing()
+        @composing.T()
         async def bar(self, v: int) -> dict[str, object]:
             return locals()
 
@@ -173,7 +173,7 @@ async def test_classmethod() -> None:
     class Foo:
 
         @classmethod
-        @Composing()
+        @composing.T()
         async def bar(cls, v: int) -> dict[str, object]:
             return locals()
 
@@ -187,7 +187,7 @@ async def test_staticmethod() -> None:
         v: typing.ClassVar[int]
 
         @staticmethod
-        @Composing()
+        @composing.T()
         async def bar(v: int) -> dict[str, object]:
             return locals()
 

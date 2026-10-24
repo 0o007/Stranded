@@ -4,9 +4,9 @@ import typing
 
 Raise = composer_.Raise
 Stop = composer_.Stop
-Param = composer_.Param
+P = composer_.P
 Return = composer_.Return
-type ValueT[**ParamT_, RetT_] = composer_.ValueT[ParamT_, RetT_]
+type ValueT[**PT_, RT_] = composer_.ValueT[PT_, RT_]
 type StackT = tuple[
     ValueT[typing.Any, typing.Any]
     | Composee[typing.Any, typing.Any]
@@ -18,38 +18,38 @@ type StackT = tuple[
 ]
 
 
-class Composee[**ParamT, RetT](composer_.Composee[ParamT, RetT], typing.Protocol):
-    def __call__(*args: ParamT.args, **kwargs: ParamT.kwargs) -> RetT: ...
+class Composee[**PT, RT](composer_.Composee[PT, RT], typing.Protocol):
+    def __call__(*args: PT.args, **kwargs: PT.kwargs) -> RT: ...
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Connect[**ParamT, RetT](composer_.Connect[ParamT, RetT], abc.ABC):
-    def __call__(self, value: ValueT[ParamT, RetT], /) -> StackT: return super().__call__(value)
+class Connect[**PT, RT](composer_.Connect[PT, RT], abc.ABC):
+    def __call__(self, value: ValueT[PT, RT], /) -> StackT: return super().__call__(value)
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Exit[**ParamT, RetT](composer_.Exit[ParamT, RetT], abc.ABC):
-    def __call__(self, value: ValueT[ParamT, RetT], /) -> StackT: return super().__call__(value)
+class Exit[**PT, RT](composer_.Exit[PT, RT], abc.ABC):
+    def __call__(self, value: ValueT[PT, RT], /) -> StackT: return super().__call__(value)
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Enter[**ParamT, RetT](composer_.Enter[ParamT, RetT], abc.ABC):
-    def __call__(self, value: ValueT[ParamT, RetT], /) -> StackT: return super().__call__(value)
+class Enter[**PT, RT](composer_.Enter[PT, RT], abc.ABC):
+    def __call__(self, value: ValueT[PT, RT], /) -> StackT: return super().__call__(value)
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Composed[**ParamT, RetT](composer_.Composed[ParamT, RetT], abc.ABC):
-    def __call__(self, *args: ParamT.args, **kwargs: ParamT.kwargs) -> RetT:
-        value: Param[ParamT] | Raise | Return[RetT] | Stop = Param(args=args, kwargs=kwargs)
+class Composed[**PT, RT](composer_.Composed[PT, RT], abc.ABC):
+    def __call__(self, *args: PT.args, **kwargs: PT.kwargs) -> RT:
+        value: P[PT] | Raise | Return[RT] | Stop = P(args=args, kwargs=kwargs)
         stack = list(self.stack)
         while stack:
             match stack.pop():
-                case Param() | Raise() | Return() | Stop() as value_: value = value_
+                case P() | Raise() | Return() | Stop() as value_: value = value_
                 case Enter() | Exit() | Connect() as get_stack_: stack += get_stack_(value)
-                case Composed() as composed_ if isinstance(value, Param): stack += composed_.stack
-                case composee_ if isinstance(value, Param):
+                case Composed() as composed_ if isinstance(value, P): stack += composed_.stack
+                case composee_ if isinstance(value, P):
                     try:
-                        value = Return(ret=composee_(*value.args, **value.kwargs))
+                        value = Return(r=composee_(*value.args, **value.kwargs))
                     except Stop as stopped_:
                         value = stopped_
                     except Exception as exception_:
@@ -58,12 +58,12 @@ class Composed[**ParamT, RetT](composer_.Composed[ParamT, RetT], abc.ABC):
         match value:
             case Stop() as stop_: raise stop_
             case Raise() as raise_: raise raise_.exc_val
-            case Return() as return_: return return_.ret  # type: ignore[no-any-return]
+            case Return() as return_: return return_.r  # type: ignore[no-any-return]
             case _: raise Exception(f'{type(self).__name__} call completed with invalid {value=!r}')
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Composer[**ParamT, RetT](composer_.Composing[ParamT, RetT]):
+class Composer[**PT, RT](composer_.Composing[PT, RT]):
     Composee: typing.ClassVar = Composee
     Connect: typing.ClassVar = Connect
     Exit: typing.ClassVar = Exit

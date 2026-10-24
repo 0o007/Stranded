@@ -9,7 +9,7 @@ import typing
 
 type Instance = object
 
-type ValueT[**ParamT_, RetT_] = Param[ParamT_] | Raise | Return[RetT_] | Stop
+type ValueT[**PT_, RT_] = P[PT_] | Raise | Return[RT_] | Stop
 type StackT = tuple[
     ValueT[typing.Any, typing.Any]
     | Composee[typing.Any, typing.Any]
@@ -45,85 +45,85 @@ class Stop(BaseException): ...
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Param[**ParamT]:
-    args: ParamT.args
-    kwargs: ParamT.kwargs
+class P[**PT]:
+    args: PT.args
+    kwargs: PT.kwargs
 
 
 @dataclasses.dataclass(frozen=True)
-class Return[RetT]:
-    ret: RetT
+class Return[RT]:
+    r: RT
 
 
-class Composee[**ParamT, RetT](typing.Protocol):
+class Composee[**PT, RT](typing.Protocol):
     __doc__: str
     __module__: str
     __name__: str
     __qualname__: str
-    def __call__(self, *args: ParamT.args, **kwargs: ParamT.kwargs) -> RetT: ...
+    def __call__(self, *args: PT.args, **kwargs: PT.kwargs) -> RT: ...
     def __get__(self, instance: Instance, owner: type[object] | None) -> typing.Self: ...
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Connect[**ParamT, RetT](abc.ABC):
-    sender: Composed[ParamT, RetT]
+class Connect[**PT, RT](abc.ABC):
+    sender: Composed[PT, RT]
     receiver: Composed[typing.Any, typing.Any]
-    composer: Composer[ParamT, RetT]
+    composer: T[PT, RT]
     
-    def __call__(self, value: ValueT[ParamT, RetT], /) -> StackT:
+    def __call__(self, value: ValueT[PT, RT], /) -> StackT:
         match value:
-            case Param() as param_: return *self.receiver.stack, param_
+            case P() as p_: return *self.receiver.stack, p_
             case Raise() as raise_: return raise_,
-            case Return() as return_: return *self.receiver.stack, Param(args=(return_.ret,), kwargs={}),
+            case Return() as return_: return *self.receiver.stack, P(args=(return_.r,), kwargs={}),
             case Stop() as stop_: return stop_,
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Exit[**ParamT, RetT](abc.ABC):
-    enter: Enter[ParamT, RetT]
+class Exit[**PT, RT](abc.ABC):
+    enter: Enter[PT, RT]
 
     @property
-    def composer(self) -> Composer[typing.Any, typing.Any]: return self.enter.composer
+    def composer(self) -> T[typing.Any, typing.Any]: return self.enter.composer
 
-    def __call__(self, value: ValueT[ParamT, RetT], /) -> StackT:
+    def __call__(self, value: ValueT[PT, RT], /) -> StackT:
         return ()
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Enter[**ParamT, RetT](abc.ABC):
-    composer: Composer[ParamT, RetT]
-    composee: Composee[ParamT, RetT]
+class Enter[**PT, RT](abc.ABC):
+    composer: T[PT, RT]
+    composee: Composee[PT, RT]
 
-    def __call__(self, value: ValueT[ParamT, RetT], /) -> StackT:
+    def __call__(self, value: ValueT[PT, RT], /) -> StackT:
         match value, self.composee:
-            case Param(), Composed() as composed_: return self.composer.Exit(enter=self), *composed_.stack
-            case Param(), composee_: return self.composer.Exit(enter=self), composee_,
+            case P(), Composed() as composed_: return self.composer.Exit(enter=self), *composed_.stack
+            case P(), composee_: return self.composer.Exit(enter=self), composee_,
             case _: return ()
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Composed[**ParamT, RetT](abc.ABC):
+class Composed[**PT, RT](abc.ABC):
     __doc__: str
     __module__: str
     __name__: str
     __qualname__: str
     __signature__: inspect.Signature
-    composer: Composer[ParamT, RetT]
+    composer: T[PT, RT]
     stack: StackT
     owner: type[object] | None = None
     name: str | None = None
 
     @abc.abstractmethod
-    def __call__(self, *args: ParamT.args, **kwargs: ParamT.kwargs) -> RetT: ...
+    def __call__(self, *args: PT.args, **kwargs: PT.kwargs) -> RT: ...
 
     @property
-    def enter(self) -> Enter[ParamT, RetT]:
+    def enter(self) -> Enter[PT, RT]:
         """The Enter t the bottom of the stack, which holds whatever state the composition has."""
         match self.stack[-1]:
             case Enter() as enter_: return enter_
         assert False, "unreachable"
 
-    def create_enter(self, instance: Instance) -> Enter[ParamT, RetT]:
+    def create_enter(self, instance: Instance) -> Enter[PT, RT]:
         """Return the Enter that `instance`'s copy of this composition composes with.
 
         Composers that keep per-instance state override this to hand each instance its own. Note
@@ -144,11 +144,11 @@ class Composed[**ParamT, RetT](abc.ABC):
             self, stack=(*self.stack[:-1], replace(enter, composee=enter.composee.__get__(instance, owner))),
         )
 
-    def __or__[**ReceiverParamT, ReceiverRetT](
+    def __or__[**ReceiverPT, ReceiverRT](
         self,
-        receiver: Composed[ReceiverParamT, ReceiverRetT],
+        receiver: Composed[ReceiverPT, ReceiverRT],
         /,
-    ) -> Composed[ParamT, ReceiverRetT]:
+    ) -> Composed[PT, ReceiverRT]:
         return dataclasses.replace(
             self,
             __doc__=f"{self.__doc__}\n\n{receiver.__doc__}",
@@ -160,26 +160,26 @@ class Composed[**ParamT, RetT](abc.ABC):
         )
 
 
-# Aliases for annotation use. The Composer ClassVars below shadow the class names
-# within Composer's scope, so annotations must reference these instead.
-type ComposeeT[**ParamT, RetT] = Composee[ParamT, RetT]
-type ConnectT[**ParamT, RetT] = Connect[ParamT, RetT]
-type ExitT[**ParamT, RetT] = Exit[ParamT, RetT]
-type EnterT[**ParamT, RetT] = Enter[ParamT, RetT]
-type ComposedT[**ParamT, RetT] = Composed[ParamT, RetT]
+# Aliases for annotation use. The T ClassVars below shadow the class names
+# within T's scope, so annotations must reference these instead.
+type ComposeeT[**PT, RT] = Composee[PT, RT]
+type ConnectT[**PT, RT] = Connect[PT, RT]
+type ExitT[**PT, RT] = Exit[PT, RT]
+type EnterT[**PT, RT] = Enter[PT, RT]
+type ComposedT[**PT, RT] = Composed[PT, RT]
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Composer[**ParamT, RetT](abc.ABC):
+class T[**PT, RT](abc.ABC):
     Composee: typing.ClassVar[type[Composee[typing.Any, typing.Any]]]
     Connect: typing.ClassVar[type[Connect[typing.Any, typing.Any]]]
     Exit: typing.ClassVar[type[Exit[typing.Any, typing.Any]]]
     Enter: typing.ClassVar[type[Enter[typing.Any, typing.Any]]]
     Composed: typing.ClassVar[type[Composed[typing.Any, typing.Any]]]
 
-    def __call__[**CallParamT, CallRetT](
-        self, composee: ComposeeT[CallParamT, CallRetT], /,
-    ) -> ComposedT[CallParamT, CallRetT]:
+    def __call__[**CallPT, CallRT](
+        self, composee: ComposeeT[CallPT, CallRT], /,
+    ) -> ComposedT[CallPT, CallRT]:
         return self.Composed(
             __doc__=str(composee.__doc__),
             __module__=str(composee.__module__),
@@ -189,6 +189,3 @@ class Composer[**ParamT, RetT](abc.ABC):
             composer=self,
             stack=(self.Enter(composer=self, composee=composee),)
         )
-
-
-T = Composer

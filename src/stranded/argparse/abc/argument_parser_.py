@@ -436,24 +436,24 @@ class Exception(exception_.Exception): ...  # noqa
 
 
 @typing.runtime_checkable
-class Composee[**ParamT, RetT](composer_.Composee[ParamT, RetT], typing.Protocol): ...
+class Composee[**PT, RT](composer_.Composee[PT, RT], typing.Protocol): ...
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Connect[**ParamT, RetT](composer_.Connect[ParamT, RetT], abc.ABC): ...
+class Connect[**PT, RT](composer_.Connect[PT, RT], abc.ABC): ...
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Exit[**ParamT, RetT](composer_.Exit[ParamT, RetT], abc.ABC): ...
+class Exit[**PT, RT](composer_.Exit[PT, RT], abc.ABC): ...
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Enter[**ParamT, RetT](composer_.Enter[ParamT, RetT], abc.ABC): ...
+class Enter[**PT, RT](composer_.Enter[PT, RT], abc.ABC): ...
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Composed[**ParamT, RetT](composer_.Composed[ParamT, RetT], abc.ABC):
-    composee: Composee[ParamT, RetT]
+class Composed[**PT, RT](composer_.Composed[PT, RT], abc.ABC):
+    composee: Composee[PT, RT]
     children: tuple[typing.Self, typing.Self] | None = None
 
     @property
@@ -498,19 +498,19 @@ class Composed[**ParamT, RetT](composer_.Composed[ParamT, RetT], abc.ABC):
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class ArgumentParser[**ParamT, RetT](composer_.Composing[ParamT, RetT], abc.ABC):
+class ArgumentParser[**PT, RT](composer_.Composing[PT, RT], abc.ABC):
     type HT = typing.Annotated[bool, 'Print help and exit.']
     type LogLevelT = typing.Annotated[
         typing.Literal['INFO', 'DEBUG', 'WARNING', 'ERROR', 'CRITICAL'],
         'Log level to set.',
     ]
 
-    type ComposeeT = Composee[ParamT, RetT]
-    type ConnectT = Connect[ParamT, RetT]
-    type ExitT = Exit[ParamT, RetT]
-    type EnterT = Enter[ParamT, RetT]
-    type ComposedT = Composed[ParamT, RetT]
-    type ComposerT = ArgumentParser[ParamT, RetT]
+    type ComposeeT = Composee[PT, RT]
+    type ConnectT = Connect[PT, RT]
+    type ExitT = Exit[PT, RT]
+    type EnterT = Enter[PT, RT]
+    type ComposedT = Composed[PT, RT]
+    type ComposerT = ArgumentParser[PT, RT]
 
     Signature: typing.ClassVar = _Signature
     Composee: typing.ClassVar[type[Composee[typing.Any, typing.Any]]]

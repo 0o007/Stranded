@@ -2,17 +2,14 @@ __all__ = ['T']
 
 import typing
 
-from .. import fn
+from .. import F
 from . import created
 
 
-class BaseAExcepterCreating[**Param, Ret](typing.Protocol):
+class T[**P, R](typing.Protocol):
     def to_created_t(
         self,
-        fn_t: fn.T[Param, Ret],
-        *param_args: Param.args,
-        **param_kwargs: Param.kwargs,
-    ) -> created.T[Param, Ret]: ...
-
-
-type T[**Param, Ret] = BaseAExcepterCreating[Param, Ret]
+        f: F[P, R],
+        *p_args: P.args,
+        **p_kwargs: P.kwargs,
+    ) -> created.T[P, R]: ...

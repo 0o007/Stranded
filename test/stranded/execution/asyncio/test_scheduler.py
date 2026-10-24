@@ -19,12 +19,12 @@ async def test_scheduler_wraps_coroutine_as_task() -> None:
 
 
 @pytest.mark.asyncio
-async def test_scheduler_runs_sync_fn_inline() -> None:
+async def test_scheduler_runs_sync_f_inline() -> None:
     caller_tid = threading.get_ident()
 
     @Scheduler()
     def f() -> int:
-        # When a_single.Scheduler composes a_single sync fn, it runs inline (same thread).
+        # When a_single.Scheduler composes a_single sync f, it runs inline (same thread).
         return threading.get_ident()
 
     # The a_single scheduler turns a_single sync callee awaitable; the identity-typed

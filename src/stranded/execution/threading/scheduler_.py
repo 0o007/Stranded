@@ -14,44 +14,44 @@ from ..abc import scheduler_
 
 Raise = composer_.Raise
 Stop = composer_.Stop
-Param = composer_.Param
+P = composer_.P
 Return = composer_.Return
 
 
 @typing.runtime_checkable
-class Composee[**ParamT, RetT](composer_.Composee[ParamT, RetT], scheduler_.Composee[ParamT, RetT], typing.Protocol): ...
+class Composee[**PT, RT](composer_.Composee[PT, RT], scheduler_.Composee[PT, RT], typing.Protocol): ...
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Connect[**ParamT, RetT](composer_.Connect[ParamT, RetT], scheduler_.Connect[ParamT, RetT]): ...
+class Connect[**PT, RT](composer_.Connect[PT, RT], scheduler_.Connect[PT, RT]): ...
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Exit[**ParamT, RetT](composer_.Exit[ParamT, RetT], scheduler_.Exit[ParamT, RetT]): ...
+class Exit[**PT, RT](composer_.Exit[PT, RT], scheduler_.Exit[PT, RT]): ...
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Enter[**ParamT, RetT](composer_.Enter[ParamT, RetT], scheduler_.Enter[ParamT, RetT]):
+class Enter[**PT, RT](composer_.Enter[PT, RT], scheduler_.Enter[PT, RT]):
     @typing.overload  # type: ignore[override]
-    def __call__(self, value: Param[ParamT], /) -> tuple[composer_.Exit[ParamT, RetT], composer_.Composee[ParamT, RetT]]: ...
+    def __call__(self, value: P[PT], /) -> tuple[composer_.Exit[PT, RT], composer_.Composee[PT, RT]]: ...
     @typing.overload
-    def __call__(self, value: Raise | Return[RetT] | Stop, /) -> tuple[()]: ...
+    def __call__(self, value: Raise | Return[RT] | Stop, /) -> tuple[()]: ...
     def __call__(
-        self, value: Param[ParamT] | Raise | Return[RetT] | Stop, /,
-    ) -> tuple[composer_.Exit[ParamT, RetT], composer_.Composee[ParamT, RetT]] | tuple[()]:
-        if not isinstance(value, Param):
+        self, value: P[PT] | Raise | Return[RT] | Stop, /,
+    ) -> tuple[composer_.Exit[PT, RT], composer_.Composee[PT, RT]] | tuple[()]:
+        if not isinstance(value, P):
             return ()
-        scheduler: Scheduler[ParamT, RetT] = typing.cast('Scheduler[ParamT, RetT]', self.composer)
+        scheduler: Scheduler[PT, RT] = typing.cast('Scheduler[PT, RT]', self.composer)
         inner = self.composee
 
         def wrapped(*args: typing.Any, **kwargs: typing.Any) -> typing.Any:
             return scheduler.submit_sync(inner, args, kwargs)
 
-        return self.composer.Exit(enter=self), typing.cast(composer_.Composee[ParamT, RetT], wrapped)
+        return self.composer.Exit(enter=self), typing.cast(composer_.Composee[PT, RT], wrapped)
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Composed[**ParamT, RetT](composer_.Composed[ParamT, RetT], scheduler_.Composed[ParamT, RetT]): ...
+class Composed[**PT, RT](composer_.Composed[PT, RT], scheduler_.Composed[PT, RT]): ...
 
 
 _thread_pools: dict[tuple[int | None, str], concurrent.futures.ThreadPoolExecutor] = {}
@@ -82,7 +82,7 @@ atexit.register(_shutdown_all)
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class Scheduler[**ParamT = ..., RetT = typing.Any](composer_.Composer[ParamT, RetT], scheduler_.Scheduler[ParamT, RetT]):
+class Scheduler[**PT = ..., RT = typing.Any](composer_.Composer[PT, RT], scheduler_.Scheduler[PT, RT]):
     Composee: typing.ClassVar = Composee
     Connect: typing.ClassVar = Connect
     Exit: typing.ClassVar = Exit
@@ -94,23 +94,23 @@ class Scheduler[**ParamT = ..., RetT = typing.Any](composer_.Composer[ParamT, Re
 
     def submit_sync(
         self,
-        fn: typing.Callable[..., typing.Any],
+        f: typing.Callable[..., typing.Any],
         args: tuple[typing.Any, ...],
         kwargs: dict[str, typing.Any],
     ) -> typing.Any:
         pool = _shared_thread_pool(self.max_workers, self.thread_name_prefix)
-        return pool.submit(fn, *args, **kwargs).result()
+        return pool.submit(f, *args, **kwargs).result()
 
     async def submit_async(
         self,
-        fn: typing.Callable[..., typing.Any],
+        f: typing.Callable[..., typing.Any],
         args: tuple[typing.Any, ...],
         kwargs: dict[str, typing.Any],
     ) -> typing.Any:
         loop = asyncio.get_running_loop()
         pool = _shared_thread_pool(self.max_workers, self.thread_name_prefix)
-        if inspect.iscoroutinefunction(fn):
+        if inspect.iscoroutinefunction(f):
             def runner() -> typing.Any:
-                return asyncio.run(fn(*args, **kwargs))
+                return asyncio.run(f(*args, **kwargs))
             return await loop.run_in_executor(pool, runner)
-        return await loop.run_in_executor(pool, functools.partial(fn, *args, **kwargs))
+        return await loop.run_in_executor(pool, functools.partial(f, *args, **kwargs))
