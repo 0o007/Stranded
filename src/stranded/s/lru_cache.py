@@ -117,7 +117,7 @@ class _SLruCacheReturnerCreated[**P, R]:
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True, slots=True)
-class _SLruCacheCallerCreated[**P, R]:
+class _SLruCacheWrapperCreated[**P, R]:
     f: F[P, R]
     size: int
     future_by_key: collections.OrderedDict[_SLruCacheKey, concurrent.futures.Future[R]] = dataclasses.field(
@@ -145,11 +145,11 @@ class _SLruCacheCallerCreated[**P, R]:
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True, slots=True)
-class _SLruCacheCallerCreating:
+class _SLruCacheWrapperCreating:
     size: int
 
-    def to_created_t[**P, R](self, *, f: F[P, R]) -> _SLruCacheCallerCreated[P, R]:
-        return _SLruCacheCallerCreated(f=f, size=self.size)
+    def to_created_t[**P, R](self, *, f: F[P, R]) -> _SLruCacheWrapperCreated[P, R]:
+        return _SLruCacheWrapperCreated(f=f, size=self.size)
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True, slots=True)
@@ -158,5 +158,5 @@ class T:
 
     def __call__[**P, R](self, f: F[P, R], /) -> F[P, R]:
         return subordinator.creating.T(
-            caller_creating_t=_SLruCacheCallerCreating(size=self.size),
+            wrapper_creating_t=_SLruCacheWrapperCreating(size=self.size),
         ).to_created_t(created_t_or_f=f)

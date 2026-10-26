@@ -1,47 +1,6 @@
-__all__ = [
-    'cache',
-    'caller',
-    'coordinator',
-    'excepter',
-    'executor',
-    'F',
-    'funnel',
-    'just',
-    'log',
-    'loop',
-    'receiver',
-    'retry',
-    'returner',
-    'schedule',
-    'sender',
-    'subordinator',
-    'then',
-    'throttle',
-    'upon_error',
-    'when_all',
-]
+__all__ = ['decoration', 'execution', 'F']
 
-lazy from . import (
-    cache,
-    caller,
-    coordinator,
-    excepter,
-    executor,
-    funnel,
-    just,
-    log,
-    loop,
-    receiver,
-    retry,
-    returner,
-    schedule,
-    sender,
-    subordinator,
-    then,
-    throttle,
-    upon_error,
-    when_all,
-)
+lazy from . import decoration, execution
 
 import typing
 

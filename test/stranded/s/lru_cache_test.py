@@ -13,9 +13,9 @@ from stranded.s import lru_cache
 
 
 def get_future_by_key(composed: typing.Any) -> collections.OrderedDict[typing.Any, typing.Any]:
-    caller_created = composed.caller_created_ts_tuple[0]
-    assert isinstance(caller_created, lru_cache._SLruCacheCallerCreated)
-    return caller_created.future_by_key
+    wrapper_created = composed.wrapper_created_ts_tuple[0]
+    assert isinstance(wrapper_created, lru_cache._SLruCacheWrapperCreated)
+    return wrapper_created.future_by_key
 
 
 def test_zero_args() -> None:
