@@ -28,6 +28,7 @@ def _return_level(r: object) -> _Level:
     return 'WARNING' if r is None else 'INFO'
 
 
+@typing.final
 @dataclasses.dataclass(frozen=True, slots=True)
 class _ALogExcepterCreated[**P, R]:
     arguments: dict[str, typing.Any]
@@ -41,6 +42,7 @@ class _ALogExcepterCreated[**P, R]:
         return False
 
 
+@typing.final
 @dataclasses.dataclass(frozen=True, slots=True)
 class _ALogReturnerCreated[**P, R]:
     arguments: dict[str, typing.Any]
@@ -53,6 +55,7 @@ class _ALogReturnerCreated[**P, R]:
         self.logger.log(level, '%s :: %s -> %s', self.signature, self.arguments, r)
 
 
+@typing.final
 @dataclasses.dataclass(frozen=True, kw_only=True, slots=True)
 class _ALogWrapperCreated[**P, R]:
     bound_signature: inspect.Signature
@@ -82,6 +85,7 @@ class _ALogWrapperCreated[**P, R]:
         )
 
 
+@typing.final
 @dataclasses.dataclass(frozen=True, kw_only=True, slots=True)
 class _ALogWrapperCreating:
     call_level: typing.Callable[..., _Level]
@@ -100,6 +104,7 @@ class _ALogWrapperCreating:
         )
 
 
+@typing.final
 @dataclasses.dataclass(frozen=True, kw_only=True, slots=True)
 class T[**P, R]:
     type Level = _Level

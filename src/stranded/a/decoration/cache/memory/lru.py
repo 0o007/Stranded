@@ -82,6 +82,7 @@ class _ACacheMemoryLruKey:
             ref.bind(future_by_key_ref, self)
 
 
+@typing.final
 @dataclasses.dataclass(frozen=True, slots=True)
 class _ACacheMemoryLruCached[**P, R]:
     future: asyncio.Future[R]
@@ -92,6 +93,7 @@ class _ACacheMemoryLruCached[**P, R]:
         return await asyncio.shield(self.future)
 
 
+@typing.final
 @dataclasses.dataclass(frozen=True, slots=True)
 class _ACacheMemoryLruExcepterCreated[**P, R]:
     future: asyncio.Future[R]
@@ -109,6 +111,7 @@ class _ACacheMemoryLruExcepterCreated[**P, R]:
         return False
 
 
+@typing.final
 @dataclasses.dataclass(frozen=True, slots=True)
 class _ACacheMemoryLruReturnerCreated[**P, R]:
     future: asyncio.Future[R]
@@ -117,6 +120,7 @@ class _ACacheMemoryLruReturnerCreated[**P, R]:
         self.future.set_result(r)
 
 
+@typing.final
 @dataclasses.dataclass(frozen=True, kw_only=True, slots=True)
 class _ACacheMemoryLruWrapperCreated[**P, R]:
     f: F[P, R]
@@ -153,6 +157,7 @@ class _ACacheMemoryLruWrapperCreated[**P, R]:
         return _ACacheMemoryLruExcepterCreated(future, self.future_by_key, key), _ACacheMemoryLruReturnerCreated(future)
 
 
+@typing.final
 @dataclasses.dataclass(frozen=True, kw_only=True, slots=True)
 class _ACacheMemoryLruWrapperCreating:
     size: int
@@ -161,6 +166,7 @@ class _ACacheMemoryLruWrapperCreating:
         return _ACacheMemoryLruWrapperCreated(f=f, size=self.size)
 
 
+@typing.final
 @dataclasses.dataclass(frozen=True, kw_only=True, slots=True)
 class T:
     size: int = sys.maxsize

@@ -1,32 +1,43 @@
 __all__ = ['T']
 
 import dataclasses
+import typing
 
 from .. import F
-from . import coordinator, receiver
+from . import connector, receiver, sender
 
 
+async def _a_identity_f[A](a: A, /) -> A:
+    return a
+
+
+@typing.final
 @dataclasses.dataclass(frozen=True, kw_only=True, slots=True)
-class _AUponErrorCreated[**P, R]:
-    f: F[P, R]
-    g: F[[Exception], R]
+class _AUponErrorF[A]:
+    connector_created_t: connector.created.T[A]
+    f: F[[Exception], A]
 
-    async def __call__(self, *p_args: P.args, **p_kwargs: P.kwargs) -> R:
+    async def __call__(self) -> A:
         try:
-            return await self.f(*p_args, **p_kwargs)
+            return await self.connector_created_t
         except Exception as exception:
-            return await self.g(exception)
+            return await self.f(exception)
 
 
+@typing.final
 @dataclasses.dataclass(frozen=True, kw_only=True, slots=True)
-class T[R]:
-    f: F[[Exception], R]
+class _UponErrorT[A]:
+    f: F[[Exception], A]
 
-    def to_created_t[**P](self, *, f: F[P, R]) -> F[P, R]:
-        return _AUponErrorCreated(f=f, g=self.f)
+    def __ror__(self, sender_created_t: sender.created.T[A], /) -> sender.created.T[A]:
+        receiver_created_t: receiver.created.T[A, A] = receiver.creating.T().to_created_t(f=_a_identity_f)
+        return sender.creating.T().to_created_t(
+            f=_AUponErrorF(connector_created_t=sender_created_t | receiver_created_t, f=self.f),
+        )
 
-    def __ror__[**P](self, f: F[P, R], /) -> coordinator.created.T[P, R]:
-        return coordinator.created.T(f=self.to_created_t(f=f))
 
-    def __or__[R_](self, receiver_creating_t: receiver.creating.T[R, R_], /) -> coordinator.creating.T[R, R_]:
-        return coordinator.creating.T(receiver_creating_t=self) | receiver_creating_t
+@typing.final
+@dataclasses.dataclass(frozen=True, kw_only=True, slots=True)
+class T:
+    def __call__[A](self, f: F[[Exception], A], /) -> _UponErrorT[A]:
+        return _UponErrorT(f=f)

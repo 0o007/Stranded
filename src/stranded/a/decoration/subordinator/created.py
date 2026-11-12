@@ -9,6 +9,7 @@ from ... import F
 from .. import excepter, returner, wrapper
 
 
+@typing.final
 @inspect.markcoroutinefunction
 @dataclasses.dataclass(frozen=True, kw_only=True, slots=True)
 class T[**P, R]:

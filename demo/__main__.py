@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/contexter python3
 """Demo for package-level main.
 
 Ex.

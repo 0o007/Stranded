@@ -2,10 +2,12 @@ __all__ = ['T']
 
 import asyncio
 import dataclasses
+import typing
 
 from .. import F
 
 
+@typing.final
 @dataclasses.dataclass(frozen=True, slots=True)
 class T:
     abstract_event_loop: asyncio.AbstractEventLoop

@@ -3,6 +3,7 @@ __all__ = ['AThrottleException', 'T']
 import asyncio
 import dataclasses
 import sys
+import typing
 import weakref
 
 from ...builtins import exception_
@@ -13,6 +14,7 @@ from . import subordinator
 class AThrottleException(exception_.Exception): ...
 
 
+@typing.final
 @dataclasses.dataclass(kw_only=True, slots=True)
 class _AThrottleState:
     cap_running: int = 1
@@ -20,6 +22,7 @@ class _AThrottleState:
     num_waiting: int = 0
 
 
+@typing.final
 @dataclasses.dataclass(frozen=True, kw_only=True, slots=True)
 class _AThrottleExiter:
     condition: asyncio.Condition
@@ -39,6 +42,7 @@ class _AThrottleExiter:
                 self.condition.notify(n=n)
 
 
+@typing.final
 @dataclasses.dataclass(frozen=True, slots=True)
 class _AThrottleExcepterCreated[**P, R]:
     exiter: _AThrottleExiter
@@ -48,6 +52,7 @@ class _AThrottleExcepterCreated[**P, R]:
         return False
 
 
+@typing.final
 @dataclasses.dataclass(frozen=True, slots=True)
 class _AThrottleReturnerCreated[**P, R]:
     exiter: _AThrottleExiter
@@ -56,6 +61,7 @@ class _AThrottleReturnerCreated[**P, R]:
         await self.exiter(base_exception=None)
 
 
+@typing.final
 @dataclasses.dataclass(frozen=True, kw_only=True, slots=True)
 class _AThrottleWrapperCreated[**P, R]:
     max_running: int
@@ -93,6 +99,7 @@ class _AThrottleWrapperCreated[**P, R]:
         return wrapper_created
 
 
+@typing.final
 @dataclasses.dataclass(frozen=True, kw_only=True, slots=True)
 class _AThrottleWrapperCreating:
     max_running: int
@@ -102,6 +109,7 @@ class _AThrottleWrapperCreating:
         return _AThrottleWrapperCreated(max_running=self.max_running, max_waiting=self.max_waiting)
 
 
+@typing.final
 @dataclasses.dataclass(frozen=True, kw_only=True, slots=True)
 class T:
     max_running: int = sys.maxsize

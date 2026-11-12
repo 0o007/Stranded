@@ -14,6 +14,7 @@ from .... import F
 from ... import subordinator
 
 
+@typing.final
 @dataclasses.dataclass(frozen=True, slots=True)
 class _ACacheDiskSqlite3Cached[**P, R]:
     r: R
@@ -22,12 +23,14 @@ class _ACacheDiskSqlite3Cached[**P, R]:
         return self.r
 
 
+@typing.final
 @dataclasses.dataclass(frozen=True, slots=True)
 class _ACacheDiskSqlite3ExcepterCreated[**P, R]:
     async def __call__(self, *, base_exception: BaseException) -> bool:
         return False
 
 
+@typing.final
 @dataclasses.dataclass(frozen=True, slots=True)
 class _ACacheDiskSqlite3ReturnerCreated[**P, R]:
     wrapper_created: _ACacheDiskSqlite3WrapperCreated[P, R]
@@ -45,6 +48,7 @@ class _ACacheDiskSqlite3ReturnerCreated[**P, R]:
             )
 
 
+@typing.final
 @dataclasses.dataclass(frozen=True, kw_only=True, slots=True, weakref_slot=True)
 class _ACacheDiskSqlite3WrapperCreated[**P, R]:
     bound_signature: inspect.Signature
@@ -73,6 +77,7 @@ class _ACacheDiskSqlite3WrapperCreated[**P, R]:
         return dataclasses.replace(self, instance=instance, signature=self.bound_signature)
 
 
+@typing.final
 @dataclasses.dataclass(frozen=True, kw_only=True, slots=True)
 class _ACacheDiskSqlite3WrapperCreating:
     deserialize: typing.Callable[[str], typing.Any]
@@ -100,6 +105,7 @@ class _ACacheDiskSqlite3WrapperCreating:
         return wrapper_created
 
 
+@typing.final
 @dataclasses.dataclass(frozen=True, kw_only=True, slots=True)
 class T:
     deserialize: typing.Callable[[str], typing.Any] = ast.literal_eval

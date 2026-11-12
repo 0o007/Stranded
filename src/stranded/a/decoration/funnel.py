@@ -12,6 +12,7 @@ from . import subordinator
 type _Key = tuple[tuple[typing.Hashable, ...], frozendict[str, typing.Hashable]]
 
 
+@typing.final
 @dataclasses.dataclass(frozen=True, slots=True)
 class _AFunnelCached[**P, R]:
     future: asyncio.Future[R]
@@ -20,6 +21,7 @@ class _AFunnelCached[**P, R]:
         return await asyncio.shield(self.future)
 
 
+@typing.final
 @dataclasses.dataclass(frozen=True, slots=True)
 class _AFunnelExcepterCreated[**P, R]:
     future: asyncio.Future[R]
@@ -37,6 +39,7 @@ class _AFunnelExcepterCreated[**P, R]:
         return False
 
 
+@typing.final
 @dataclasses.dataclass(frozen=True, slots=True)
 class _AFunnelReturnerCreated[**P, R]:
     future: asyncio.Future[R]
@@ -49,6 +52,7 @@ class _AFunnelReturnerCreated[**P, R]:
         self.future.set_result(r)
 
 
+@typing.final
 @dataclasses.dataclass(frozen=True, kw_only=True, slots=True)
 class _AFunnelWrapperCreated[**P, R]:
     future_by_key: dict[_Key, asyncio.Future[R]] = dataclasses.field(default_factory=dict)
@@ -76,12 +80,14 @@ class _AFunnelWrapperCreated[**P, R]:
         return wrapper_created
 
 
+@typing.final
 @dataclasses.dataclass(frozen=True, kw_only=True, slots=True)
 class _AFunnelWrapperCreating:
     def to_created_t[**P, R](self, *, f: F[P, R]) -> _AFunnelWrapperCreated[P, R]:
         return _AFunnelWrapperCreated()
 
 
+@typing.final
 @dataclasses.dataclass(frozen=True, kw_only=True, slots=True)
 class T:
     def __call__[**P, R](self, f: F[P, R], /) -> F[P, R]:

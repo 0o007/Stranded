@@ -1,12 +1,14 @@
 __all__ = ['T']
 
 import dataclasses
+import typing
 
 from ... import F
 from .. import wrapper
 from . import created
 
 
+@typing.final
 @dataclasses.dataclass(frozen=True, kw_only=True, slots=True)
 class T:
     wrapper_creating_t: wrapper.creating.T
