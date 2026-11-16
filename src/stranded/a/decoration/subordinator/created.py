@@ -5,8 +5,7 @@ import inspect
 import types
 import typing
 
-from ... import F
-from .. import excepter, returner, wrapper
+from ... import excepter, F, returner, wrapper
 
 
 @typing.final

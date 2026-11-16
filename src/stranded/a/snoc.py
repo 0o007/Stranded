@@ -12,6 +12,9 @@ lazy from . import cons
 class T[A]:
     value: tuple[T[A], A] | None = None
 
+    def __add__(self, a: A, /) -> T[A]:
+        return T(value=(self, a))
+
     def __bool__(self) -> bool:
         return self.value is not None
 
@@ -39,6 +42,3 @@ class T[A]:
         for a in reversed(self):
             cons_t = a + cons_t
         return cons_t
-
-    def __add__(self, a: A, /) -> T[A]:
-        return T(value=(self, a))

@@ -2,7 +2,7 @@ __all__ = ['T']
 
 import typing
 
-from ... import F
+from .. import F
 from . import created
 
 

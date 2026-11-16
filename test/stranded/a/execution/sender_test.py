@@ -2,6 +2,7 @@ import asyncio
 
 import pytest
 
+from stranded.a import F
 from stranded.a.execution import just, receiver, sender, then
 
 
@@ -23,6 +24,13 @@ async def fail(i: int) -> int:
 
 async def stop(i: int) -> int:
     raise asyncio.CancelledError
+
+
+def append(suffix: str) -> F[[str], str]:
+    async def f(s: str) -> str:
+        return s + suffix
+
+    return f
 
 
 @pytest.mark.asyncio
@@ -75,6 +83,16 @@ async def test_receiver_is_reusable() -> None:
 async def test_coordinators_compose_before_joining_a_sender() -> None:
     coordinator_created_t = then.T()(add_one) | then.T()(add_one)
     assert await (just.T()(1) | coordinator_created_t | receiver.creating.T().to_created_t(f=to_str)) == '<3>'
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('left_grouped', [True, False])
+async def test_steps_run_in_order_across_sender_coordinator_and_receiver(left_grouped: bool) -> None:
+    b, c, d = then.T()(append('b')), then.T()(append('c')), then.T()(append('d'))
+    coordinator_created_t = (b | c) | d if left_grouped else b | (c | d)
+    receiver_created_t = receiver.creating.T().to_created_t(f=append('g')).with_f(append('f')).with_f(append('e'))
+    sender_created_t = just.T()('') | then.T()(append('a')) | coordinator_created_t
+    assert await (sender_created_t | receiver_created_t) == 'abcdefg'
 
 
 @pytest.mark.asyncio

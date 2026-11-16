@@ -27,6 +27,9 @@ class T[A]:
             a, t = t.value
             yield a
 
+    def __radd__(self, a: A, /) -> T[A]:
+        return T(value=(a, self))
+
     def __repr__(self) -> str:
         a_tuple = tuple(self)
         return ''.join(f'T(value=({a!r}, ' for a in a_tuple) + 'T()' + '))' * len(a_tuple)
@@ -39,6 +42,3 @@ class T[A]:
         for a in self:
             snoc_t = snoc_t + a
         return snoc_t
-
-    def __radd__(self, a: A, /) -> T[A]:
-        return T(value=(a, self))

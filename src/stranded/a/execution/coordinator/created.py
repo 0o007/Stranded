@@ -4,36 +4,32 @@ import collections
 import dataclasses
 import typing
 
-from ... import F
+from ... import cons, F, snoc
 from .. import sender
 
 
 @typing.final
 @dataclasses.dataclass(frozen=True, kw_only=True, slots=True)
 class T[A, B]:
-    type Value[A_, B_] = tuple[T[A_, object], T[object, B_]] | F[[A_], B_]
-    value: Value[A, B]
+    f_cons_t: cons.T[F[[object], object]]
+    f_snoc_t: snoc.T[F[[object], object]]
 
     def __iter__(self) -> collections.abc.Iterator[F[[object], object]]:
-        stack: list[T[object, object] | T.Value[object, object]] = [typing.cast(T[object, object], self)]
-        while stack:
-            match stack.pop():
-                case T() as t:
-                    stack.append(t.value)
-                case (l_t, r_t):
-                    stack += [r_t, l_t]
-                case f:
-                    yield f
+        yield from (f for f in self.f_cons_t)
+        yield from (f for f in self.f_snoc_t)
 
     def __or__[A_](self, t: T[B, A_], /) -> T[A, A_]:
-        return T(value=(typing.cast(T[A, object], self), typing.cast(T[object, A_], t)))
+        f_cons_t, f_snoc_t = self.f_cons_t, self.f_snoc_t
+        for f in t:
+            f_snoc_t = f_snoc_t + f
+        return T(f_cons_t=f_cons_t, f_snoc_t=f_snoc_t)
 
     def __ror__(
         self,
         sender_created_t: sender.created.T[A],
         /,
     ) -> sender.created.T[B]:
-        sender_created_t_ = typing.cast(sender.created.T[object], sender_created_t)
+        f_snoc_t = sender_created_t.f_snoc_t
         for f in self:
-            sender_created_t_ = sender_created_t_.with_f(f)
-        return typing.cast(sender.created.T[B], sender_created_t_)
+            f_snoc_t = f_snoc_t + f
+        return sender.created.T(f=sender_created_t.f, f_snoc_t=f_snoc_t)
