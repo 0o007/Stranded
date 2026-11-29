@@ -1,5 +1,6 @@
 __all__ = [
     'valuer',
+    'connector',
     'errorer',
     'receiver',
     'sender',
@@ -9,6 +10,7 @@ __all__ = [
 
 lazy from . import (
     valuer,
+    connector,
     errorer,
     receiver,
     sender,
