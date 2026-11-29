@@ -9,6 +9,7 @@ __all__ = [
     'stepper',
     'stopper',
     'then',
+    'upon_error',
 ]
 
 lazy from . import (
@@ -22,4 +23,5 @@ lazy from . import (
     stepper,
     stopper,
     then,
+    upon_error,
 )
