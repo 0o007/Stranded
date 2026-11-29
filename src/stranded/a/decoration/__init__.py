@@ -1,4 +1,5 @@
 __all__ = [
+    'cache',
     'funnel',
     'retry',
     'subordinator',
@@ -6,6 +7,7 @@ __all__ = [
 ]
 
 lazy from . import (
+    cache,
     funnel,
     retry,
     subordinator,
