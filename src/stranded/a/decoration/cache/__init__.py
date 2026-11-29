@@ -1,3 +1,3 @@
-__all__ = ['memory']
+__all__ = ['disk', 'memory']
 
-lazy from . import memory
+lazy from . import disk, memory
