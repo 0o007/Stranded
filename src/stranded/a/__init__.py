@@ -1,6 +1,6 @@
-__all__ = ['cons', 'excepter', 'F']
+__all__ = ['cons', 'excepter', 'F', 'snoc']
 
-lazy from . import cons, excepter
+lazy from . import cons, excepter, snoc
 
 import typing
 
