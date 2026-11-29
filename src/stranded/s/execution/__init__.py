@@ -8,6 +8,7 @@ __all__ = [
     'sender',
     'stepper',
     'stopper',
+    'then',
 ]
 
 lazy from . import (
@@ -20,4 +21,5 @@ lazy from . import (
     sender,
     stepper,
     stopper,
+    then,
 )
