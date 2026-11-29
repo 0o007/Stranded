@@ -1,5 +1,6 @@
-__all__ = ['F']
+__all__ = ['cons', 'F']
 
+lazy from . import cons
 
 import typing
 
