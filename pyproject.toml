@@ -84,17 +84,3 @@ files = ['src', 'test']
 mypy_path = '$MYPY_CONFIG_FILE_DIR/src'
 explicit_package_bases = true
 namespace_packages = true
-
-# The disallow_any_* flags above are the default for all code, and new code must pass them.
-# This override is only a shrinking list of existing modules that have not been fixed yet.
-# Do not add modules or wildcards to it, and do not add any other override that turns
-# these flags off. Remove a module from the list once it passes. The goal is to delete
-# this override entirely.
-[[tool.mypy.overrides]]
-module = [
-    'test.conftest',
-]
-disallow_any_explicit = false
-disallow_any_unimported = false
-disallow_any_decorated = false
-disallow_any_expr = false
