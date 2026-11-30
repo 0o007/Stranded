@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import abc
+import builtins
 import collections
 import contextlib
 import dataclasses
@@ -10,7 +11,6 @@ import weakref
 import sys
 
 from ...abc import composer_
-from ...builtins import exception_
 
 
 type GenerateKey = typing.Callable[..., Key]
@@ -23,7 +23,7 @@ Param = composer_.Param
 Return = composer_.Return
 
 
-class Exception(exception_.Exception): ...  # noqa
+class Exception(builtins.Exception): ...  # noqa
 
 
 @typing.final

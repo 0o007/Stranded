@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import abc
+import builtins
 import dataclasses
 import threading
 import sys
@@ -8,10 +9,9 @@ import typing
 import weakref
 
 from ...abc import composer_
-from ...builtins import exception_
 
 
-class Exception(exception_.Exception): ...  # noqa
+class Exception(builtins.Exception): ...  # noqa
 
 
 @dataclasses.dataclass(kw_only=True)

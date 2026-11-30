@@ -105,7 +105,6 @@ module = [
     'stranded.argparse.threading.argument_parser_',
     'stranded.asyncio',
     'stranded.asyncio.composer_',
-    'stranded.builtins',
     'stranded.composer_',
     'stranded.functools',
     'stranded.functools.abc',

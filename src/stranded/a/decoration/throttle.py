@@ -6,12 +6,11 @@ import sys
 import typing
 import weakref
 
-from ...builtins import exception_
 from .. import F
 from . import subordinator
 
 
-class AThrottleException(exception_.Exception): ...
+class AThrottleException(Exception): ...
 
 
 @typing.final

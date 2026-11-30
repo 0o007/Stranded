@@ -1,19 +1,19 @@
 from __future__ import annotations
 
 import abc
+import builtins
 import dataclasses
 import inspect
 import logging
 import typing
 
 from ...abc import composer_
-from ...builtins import exception_
 
 
 Level = typing.Literal['CRITICAL', 'ERROR', 'WARNING', 'INFO', 'DEBUG', 'NOTSET']
 
 
-class Exception(exception_.Exception): ...  # noqa
+class Exception(builtins.Exception): ...  # noqa
 
 
 @typing.runtime_checkable

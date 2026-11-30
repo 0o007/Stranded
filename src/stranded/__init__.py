@@ -7,7 +7,6 @@ if _typing.TYPE_CHECKING:
     from . import abc
     from . import argparse
     from . import asyncio
-    from . import builtins
     from . import composer_
     from .composer_ import Composer
     from . import functools
@@ -22,7 +21,6 @@ def __getattr__(name: str) -> _typing.Any:
         case 'abc': return _importlib.import_module('.abc', __name__)
         case 'argparse': return _importlib.import_module('.argparse', __name__)
         case 'asyncio': return _importlib.import_module('.asyncio', __name__)
-        case 'builtins': return _importlib.import_module('.builtins', __name__)
         case 'composer_': return _importlib.import_module('.composer_', __name__)
         case 'Composer': return _importlib.import_module('.composer_', __name__).Composer
         case 'functools': return _importlib.import_module('.functools', __name__)
@@ -37,7 +35,6 @@ __all__ = (
     'abc',
     'argparse',
     'asyncio',
-    'builtins',
     'composer_',
     'Composer',
     'functools',

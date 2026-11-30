@@ -6,12 +6,11 @@ import threading
 import typing
 import weakref
 
-from ...builtins import exception_
 from .. import F
 from . import subordinator
 
 
-class SThrottleException(exception_.Exception): ...
+class SThrottleException(Exception): ...
 
 
 @typing.final

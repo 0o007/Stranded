@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import abc
+import builtins
 import dataclasses
 import enum
 import inspect
@@ -9,7 +10,6 @@ import typing
 from stranded import types
 
 from stranded.abc import composer_
-from stranded.builtins import exception_
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
@@ -433,7 +433,7 @@ class _BoundSignature(_Signature):
             )
 
 
-class Exception(exception_.Exception): ...  # noqa
+class Exception(builtins.Exception): ...  # noqa
 
 
 @typing.runtime_checkable
