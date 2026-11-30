@@ -12,17 +12,17 @@ from . import executor
 @inspect.markcoroutinefunction
 @dataclasses.dataclass(frozen=True, kw_only=True, slots=True)
 class _AScheduleF[R]:
-    executor_created_t: executor.created.T
+    executor_t: executor.T
     f: F[[], R]
 
     async def __call__(self) -> R:
-        return await self.executor_created_t(self.f)
+        return await self.executor_t(self.f)
 
 
 @typing.final
 @dataclasses.dataclass(frozen=True, kw_only=True, slots=True)
 class T:
-    executor_created_t: executor.created.T
+    executor_t: executor.T
 
     def __call__[R](self, f: F[[], R], /) -> F[[], R]:
-        return _AScheduleF(executor_created_t=self.executor_created_t, f=f)
+        return _AScheduleF(executor_t=self.executor_t, f=f)
