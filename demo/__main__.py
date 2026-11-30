@@ -4,15 +4,13 @@
 Ex.
 
 ```bash
-python3 -m demo -h
+python3 -m demo -help
 ```
 
 """
 
-import logging
+import sys
 
-from stranded import functools
+from .cli import help_flag, log_level_flag, main, run
 
-logging.basicConfig(level=logging.CRITICAL, format='%(levelname)s: %(message)s')
-
-functools.CLI().run(__package__)
+print(run(help_flag | log_level_flag | main, *sys.argv[1:]))
