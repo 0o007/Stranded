@@ -1,10 +1,9 @@
-import typing
 
-from stranded.s import cons, snoc
+from stranded.s import cons, snoc, state
 
 
 def test_empty_has_no_value() -> None:
-    snoc_t = snoc.T[int, typing.Literal[False]].of()
+    snoc_t = snoc.T[int, state.empty.T].of()
     assert snoc_t._value_or_none is None
     assert snoc_t.to_has_value() is None
     assert list(snoc_t) == []
@@ -13,7 +12,7 @@ def test_empty_has_no_value() -> None:
 def test_of_last_has_one_value() -> None:
     snoc_t = snoc.T.of_last(1)
     assert snoc_t.last == 1
-    assert snoc_t.init == snoc.T[int, typing.Literal[False]].of()
+    assert snoc_t.init == snoc.T[int, state.empty.T].of()
     assert list(snoc_t) == [1]
 
 
@@ -74,7 +73,7 @@ def test_repr_round_trips() -> None:
     snoc_t = snoc.T.of_last('a') + 'b'
     assert repr(snoc_t) == "T(_value_or_none=(T(_value_or_none=(T(_value_or_none=None), 'a')), 'b'))"
     assert eval(repr(snoc_t), {'T': snoc.T}) == snoc_t
-    assert repr(snoc.T[str, typing.Literal[False]].of()) == 'T(_value_or_none=None)'
+    assert repr(snoc.T[str, state.empty.T].of()) == 'T(_value_or_none=None)'
 
 
 def test_long_list_does_not_recurse() -> None:
@@ -101,7 +100,7 @@ def test_to_cons_t_round_trips() -> None:
 
 
 def test_to_cons_t_of_empty_is_empty() -> None:
-    assert snoc.T[int, typing.Literal[False]].of().to_cons_t() == cons.T[int, typing.Literal[False]].of()
+    assert snoc.T[int, state.empty.T].of().to_cons_t() == cons.T[int, state.empty.T].of()
 
 
 def test_to_cons_t_of_a_long_list_does_not_recurse() -> None:
