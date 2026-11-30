@@ -2,14 +2,12 @@ __all__ = ['T']
 
 import asyncio
 import dataclasses
-import inspect
 import typing
 
 from .. import F
 
 
 @typing.final
-@inspect.markcoroutinefunction
 @dataclasses.dataclass(frozen=True, slots=True)
 class T[A]:
     fs_tuple: tuple[F[[], A], ...]

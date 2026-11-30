@@ -1,7 +1,6 @@
 __all__ = ['T']
 
 import dataclasses
-import inspect
 import typing
 
 from .. import F
@@ -9,7 +8,6 @@ from . import executor
 
 
 @typing.final
-@inspect.markcoroutinefunction
 @dataclasses.dataclass(frozen=True, kw_only=True, slots=True)
 class _AScheduleF[R]:
     executor_t: executor.T

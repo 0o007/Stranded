@@ -1,14 +1,12 @@
 __all__ = ['T']
 
 import dataclasses
-import inspect
 import typing
 
 from . import sender
 
 
 @typing.final
-@inspect.markcoroutinefunction
 @dataclasses.dataclass(frozen=True, kw_only=True, slots=True)
 class _AJustF[A]:
     a: A

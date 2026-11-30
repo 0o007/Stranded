@@ -1,7 +1,6 @@
 __all__ = ['T']
 
 import dataclasses
-import inspect
 import types
 import typing
 
@@ -10,7 +9,6 @@ from .. import excepter, returner, wrapper
 
 
 @typing.final
-@inspect.markcoroutinefunction
 @dataclasses.dataclass(frozen=True, kw_only=True, slots=True)
 class T[**P, R]:
     wrapper_created_ts_tuple: tuple[wrapper.created.T[P, R], ...]

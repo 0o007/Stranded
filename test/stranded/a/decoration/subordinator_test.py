@@ -167,7 +167,6 @@ async def test_exposes_wrapped_metadata() -> None:
     assert composed.__name__ == 'foo'
     assert composed.__qualname__ == foo.__qualname__
     assert inspect.signature(composed) == inspect.signature(foo)
-    assert inspect.iscoroutinefunction(composed)
 
 
 @pytest.mark.asyncio
