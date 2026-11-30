@@ -40,10 +40,10 @@ class T[A, State: state.T = state.T]:
         return self.__add__(a)
 
     def __reversed__(self) -> collections.abc.Iterator[A]:
-        t = self.to_has_value()
+        t = self.to_non_empty_or_none()
         while t is not None:
             yield t.last
-            t = t.init.to_has_value()
+            t = t.init.to_non_empty_or_none()
 
     @staticmethod
     def of() -> T[A, state.empty.T]:
@@ -59,5 +59,5 @@ class T[A, State: state.T = state.T]:
             cons_t += last
         return typing.cast(cons.T[A, State], cons_t)
 
-    def to_has_value(self) -> T[A, state.non_empty.T] | None:
+    def to_non_empty_or_none(self) -> T[A, state.non_empty.T] | None:
         return None if self._value_or_none is None else typing.cast(T[A, state.non_empty.T], self)

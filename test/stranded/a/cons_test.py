@@ -5,7 +5,7 @@ from stranded.a import cons, snoc, state
 def test_empty_has_no_value() -> None:
     cons_t = cons.T[int, state.empty.T].of()
     assert cons_t.value_or_none is None
-    assert cons_t.to_has_value() is None
+    assert cons_t.to_non_empty_or_none() is None
     assert list(cons_t) == []
 
 
@@ -49,13 +49,13 @@ def test_cons_shares_the_tail() -> None:
     assert list(cons_t) == [1, 2]
 
 
-def test_to_has_value_returns_the_same_list() -> None:
+def test_to_non_empty_or_none_returns_the_same_list() -> None:
     cons_t = 1 + cons.T.of_head(2)
-    has_value_cons_t = cons_t.tail.to_has_value()
-    assert has_value_cons_t is cons_t.tail
-    assert has_value_cons_t is not None
-    assert has_value_cons_t.head == 2
-    assert has_value_cons_t.tail.to_has_value() is None
+    non_empty_cons_t = cons_t.tail.to_non_empty_or_none()
+    assert non_empty_cons_t is cons_t.tail
+    assert non_empty_cons_t is not None
+    assert non_empty_cons_t.head == 2
+    assert non_empty_cons_t.tail.to_non_empty_or_none() is None
 
 
 def test_equal_lists_are_equal_and_hash_equal() -> None:

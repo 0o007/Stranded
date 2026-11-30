@@ -34,10 +34,10 @@ class T[A, State: state.T = state.T]:
         return self.__add__(head)
 
     def __iter__(self) -> collections.abc.Iterator[A]:
-        t = self.to_has_value()
+        t = self.to_non_empty_or_none()
         while t is not None:
             yield t.head
-            t = t.tail.to_has_value()
+            t = t.tail.to_non_empty_or_none()
 
     def __radd__(self, head: Head[A], /) -> T[A, state.non_empty.T]:
         return self.__add__(head)
@@ -59,5 +59,5 @@ class T[A, State: state.T = state.T]:
             snoc_t += head
         return typing.cast(snoc.T[A, State], snoc_t)
 
-    def to_has_value(self) -> T[A, state.non_empty.T] | None:
+    def to_non_empty_or_none(self) -> T[A, state.non_empty.T] | None:
         return None if self.value_or_none is None else typing.cast(T[A, state.non_empty.T], self)
