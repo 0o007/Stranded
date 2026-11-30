@@ -3,7 +3,8 @@ __all__ = ['T']
 import dataclasses
 import typing
 
-from ... import F, wrapper
+from ... import F
+from .. import wrapper
 from . import created
 
 

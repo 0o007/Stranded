@@ -101,7 +101,7 @@ module = [
     'stranded.a.decoration.retry',
     'stranded.a.decoration.subordinator.created',
     'stranded.a.decoration.throttle',
-    'stranded.a.wrapper.created',
+    'stranded.a.decoration.wrapper.created',
     'stranded.abc',
     'stranded.abc.composer_',
     'stranded.argparse',
