@@ -1,3 +1,5 @@
+import typing
+
 
 from stranded.s import cons, snoc, state
 
@@ -72,7 +74,8 @@ def test_equal_lists_are_equal_and_hash_equal() -> None:
 def test_repr_round_trips() -> None:
     snoc_t = snoc.T.of_last('a') + 'b'
     assert repr(snoc_t) == "T(_value_or_none=(T(_value_or_none=(T(_value_or_none=None), 'a')), 'b'))"
-    assert eval(repr(snoc_t), {'T': snoc.T}) == snoc_t
+    t_by_name: dict[str, object] = {'T': snoc.T}
+    assert typing.cast(object, eval(repr(snoc_t), t_by_name)) == snoc_t
     assert repr(snoc.T[str, state.empty.T].of()) == 'T(_value_or_none=None)'
 
 

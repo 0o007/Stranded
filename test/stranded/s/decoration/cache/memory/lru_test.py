@@ -9,13 +9,20 @@ import weakref
 
 import pytest
 
+from stranded.s.decoration import subordinator
 from stranded.s.decoration.cache.memory import lru
 
 
-def get_future_by_key(composed: typing.Any) -> collections.OrderedDict[typing.Any, typing.Any]:
-    wrapper_created = composed.wrapper_created_ts_tuple[0]
+def get_future_by_key(
+    f: object,
+) -> collections.OrderedDict[lru._SCacheMemoryLruKey, concurrent.futures.Future[object]]:
+    assert isinstance(f, subordinator.created.T)
+    wrapper_created = f.wrapper_created_ts_tuple[0]
     assert isinstance(wrapper_created, lru._SCacheMemoryLruWrapperCreated)
-    return wrapper_created.future_by_key
+    return typing.cast(
+        collections.OrderedDict[lru._SCacheMemoryLruKey, concurrent.futures.Future[object]],
+        wrapper_created.future_by_key,
+    )
 
 
 def test_zero_args() -> None:

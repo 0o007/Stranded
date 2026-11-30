@@ -31,7 +31,7 @@ def _return_level(r: object) -> _Level:
 @typing.final
 @dataclasses.dataclass(frozen=True, slots=True)
 class _ALogExcepterCreated[**P, R]:
-    arguments: dict[str, typing.Any]
+    arguments: dict[str, object]
     except_level: typing.Callable[[BaseException], _Level]
     logger: logging.Logger
     signature: inspect.Signature
@@ -45,7 +45,7 @@ class _ALogExcepterCreated[**P, R]:
 @typing.final
 @dataclasses.dataclass(frozen=True, slots=True)
 class _ALogReturnerCreated[**P, R]:
-    arguments: dict[str, typing.Any]
+    arguments: dict[str, object]
     logger: logging.Logger
     return_level: typing.Callable[[R], _Level]
     signature: inspect.Signature
@@ -72,12 +72,13 @@ class _ALogWrapperCreated[**P, R]:
     ) -> tuple[_ALogExcepterCreated[P, R], _ALogReturnerCreated[P, R]]:
         bound_arguments = self.signature.bind(*p_args, **p_kwargs)
         self.logger.log(_level_by_name[self.call_level(*p_args, **p_kwargs)], '%s', bound_arguments)
+        arguments = typing.cast(dict[str, object], bound_arguments.arguments)
         return (
-            _ALogExcepterCreated(bound_arguments.arguments, self.except_level, self.logger, self.signature),
-            _ALogReturnerCreated(bound_arguments.arguments, self.logger, self.return_level, self.signature),
+            _ALogExcepterCreated(arguments, self.except_level, self.logger, self.signature),
+            _ALogReturnerCreated(arguments, self.logger, self.return_level, self.signature),
         )
 
-    def __get__(self, instance: object, owner: type[object] | None = None) -> _ALogWrapperCreated[..., R]:
+    def __get__(self, instance: object, owner: type[object] | None = None) -> _ALogWrapperCreated[P, R]:
         return dataclasses.replace(
             self,
             call_level=typing.cast(typing.Callable[P, _Level], types.MethodType(self.call_level, instance)),
@@ -87,19 +88,19 @@ class _ALogWrapperCreated[**P, R]:
 
 @typing.final
 @dataclasses.dataclass(frozen=True, kw_only=True, slots=True)
-class _ALogWrapperCreating:
-    call_level: typing.Callable[..., _Level]
+class _ALogWrapperCreating[**LP, LR]:
+    call_level: typing.Callable[LP, _Level]
     except_level: typing.Callable[[BaseException], _Level]
-    return_level: typing.Callable[[typing.Any], _Level]
+    return_level: typing.Callable[[LR], _Level]
 
     def to_created_t[**P, R](self, *, f: F[P, R]) -> _ALogWrapperCreated[P, R]:
         signature = inspect.signature(f, annotation_format=annotationlib.Format.FORWARDREF)
         return _ALogWrapperCreated(
             bound_signature=signature.replace(parameters=tuple(signature.parameters.values())[1:]),
-            call_level=self.call_level,
+            call_level=typing.cast(typing.Callable[P, _Level], self.call_level),
             except_level=self.except_level,
             logger=logging.getLogger(f'{f.__module__}.{f.__name__}'),
-            return_level=self.return_level,
+            return_level=typing.cast(typing.Callable[[R], _Level], self.return_level),
             signature=signature,
         )
 

@@ -162,10 +162,10 @@ async def test_exposes_wrapped_metadata() -> None:
     async def foo(bar: int, *, baz: str = '') -> int:
         return bar
 
-    composed: typing.Any = lru.T()(foo)
-    assert composed.__wrapped__ is foo
-    assert composed.__name__ == 'foo'
-    assert composed.__qualname__ == foo.__qualname__
+    composed = lru.T()(foo)
+    assert typing.cast(object, getattr(composed, '__wrapped__')) is foo
+    assert typing.cast(object, getattr(composed, '__name__')) == 'foo'
+    assert typing.cast(object, getattr(composed, '__qualname__')) == foo.__qualname__
     assert inspect.signature(composed) == inspect.signature(foo)
 
 

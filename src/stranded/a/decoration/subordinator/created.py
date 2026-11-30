@@ -44,12 +44,12 @@ class T[**P, R]:
                     raise base_exception
                 return r
 
-    def __getattr__(self, name: str) -> typing.Any:
+    def __getattr__(self, name: str) -> object:
         match name:
             case '__wrapped__':
                 return self.f
             case '__name__' | '__qualname__':
-                return getattr(self.f, name)
+                return typing.cast(object, getattr(self.f, name))
         raise AttributeError(name)
 
     @typing.overload
@@ -62,12 +62,17 @@ class T[**P, R]:
         owner: type[object] | None = None,
     ) -> T[BoundP, R]: ...
 
-    def __get__(self, instance: object, owner: type[object] | None = None) -> T[..., R]:
+    def __get__[**BoundP](
+        self,
+        instance: object,
+        owner: type[object] | None = None,
+    ) -> typing.Self | T[BoundP, R]:
         if instance is None:
             return self
+        wrapper_created_ts_tuple = tuple(
+            wrapper_created_t.__get__(instance, owner) for wrapper_created_t in self.wrapper_created_ts_tuple
+        )
         return T(
-            wrapper_created_ts_tuple=tuple(
-                wrapper_created_t.__get__(instance, owner) for wrapper_created_t in self.wrapper_created_ts_tuple
-            ),
-            f=typing.cast(F[..., R], types.MethodType(self.f, instance)),
+            wrapper_created_ts_tuple=typing.cast(tuple[wrapper.created.T[BoundP, R], ...], wrapper_created_ts_tuple),
+            f=typing.cast(F[BoundP, R], types.MethodType(self.f, instance)),
         )

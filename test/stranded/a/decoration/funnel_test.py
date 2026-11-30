@@ -1,18 +1,10 @@
 import asyncio
 import gc
-import typing
 import weakref
 
 import pytest
-import pytest_asyncio
 
 from stranded.a.decoration import funnel
-
-
-@pytest_asyncio.fixture(autouse=True)
-async def set_eager_task_factory() -> typing.AsyncGenerator[None, None]:
-    asyncio.get_running_loop().set_task_factory(asyncio.eager_task_factory)
-    yield
 
 
 @pytest.mark.asyncio
@@ -31,6 +23,7 @@ async def test_does_not_memoize() -> None:
 
 @pytest.mark.asyncio
 async def test_herds_only_call_once() -> None:
+    asyncio.get_running_loop().set_task_factory(asyncio.eager_task_factory)
     call_count = 0
     event = asyncio.Event()
 
@@ -49,6 +42,7 @@ async def test_herds_only_call_once() -> None:
 
 @pytest.mark.asyncio
 async def test_separate_calls_do_not_coalesce_after_completion() -> None:
+    asyncio.get_running_loop().set_task_factory(asyncio.eager_task_factory)
     call_count = 0
     event = asyncio.Event()
 
@@ -72,6 +66,7 @@ async def test_separate_calls_do_not_coalesce_after_completion() -> None:
 
 @pytest.mark.asyncio
 async def test_different_keys_do_not_coalesce() -> None:
+    asyncio.get_running_loop().set_task_factory(asyncio.eager_task_factory)
     call_count = 0
     event = asyncio.Event()
 
@@ -93,6 +88,7 @@ async def test_different_keys_do_not_coalesce() -> None:
 
 @pytest.mark.asyncio
 async def test_return_value_is_shared_with_herd() -> None:
+    asyncio.get_running_loop().set_task_factory(asyncio.eager_task_factory)
     call_count = 0
     event = asyncio.Event()
 
@@ -113,6 +109,7 @@ async def test_return_value_is_shared_with_herd() -> None:
 
 @pytest.mark.asyncio
 async def test_method() -> None:
+    asyncio.get_running_loop().set_task_factory(asyncio.eager_task_factory)
     call_count = 0
     event = asyncio.Event()
 
@@ -139,6 +136,7 @@ async def test_method() -> None:
 
 @pytest.mark.asyncio
 async def test_exceptions_propagate_to_herd() -> None:
+    asyncio.get_running_loop().set_task_factory(asyncio.eager_task_factory)
     call_count = 0
     event = asyncio.Event()
 
@@ -198,6 +196,7 @@ async def test_method_does_not_keep_its_instance_alive() -> None:
 
 @pytest.mark.asyncio
 async def test_cancelled_call_does_not_block_later_calls() -> None:
+    asyncio.get_running_loop().set_task_factory(asyncio.eager_task_factory)
     call_count = 0
     event = asyncio.Event()
 

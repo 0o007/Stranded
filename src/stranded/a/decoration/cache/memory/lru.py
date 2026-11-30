@@ -13,20 +13,20 @@ from .... import F
 from ... import subordinator
 
 
-type _FutureByKey = collections.OrderedDict[_ACacheMemoryLruKey, typing.Any]
+type _FutureByKey = collections.OrderedDict[_ACacheMemoryLruKey, object]
 
 
 @typing.final
-class _ACacheMemoryLruRef[Referent](weakref.ref[Referent]):
+class _ACacheMemoryLruRef(weakref.ref[object]):
     __slots__ = ('future_by_key_ref', 'key')
 
     future_by_key_ref: weakref.ref[_FutureByKey] | None
     key: _ACacheMemoryLruKey | None
 
-    def __new__(cls, referent: Referent) -> typing.Self:
+    def __new__(cls, referent: object) -> typing.Self:
         return super().__new__(cls, referent, cls._discard)
 
-    def __init__(self, referent: Referent) -> None:
+    def __init__(self, referent: object) -> None:
         super().__init__(referent, type(self)._discard)  # type: ignore[call-arg]
         self.future_by_key_ref = None
         self.key = None
@@ -43,13 +43,13 @@ class _ACacheMemoryLruRef[Referent](weakref.ref[Referent]):
         self.key = key
 
 
-def _create_ref(value: typing.Any) -> typing.Hashable:
+def _create_ref(value: object) -> typing.Hashable:
     if not type(value).__weakrefoffset__:
-        return typing.cast(typing.Hashable, value)
+        return value
     try:
         return _ACacheMemoryLruRef(value)
     except TypeError:
-        return typing.cast(typing.Hashable, value)
+        return value
 
 
 @typing.final
@@ -60,7 +60,7 @@ class _ACacheMemoryLruKey:
     hash_value: int = dataclasses.field(compare=False, repr=False)
 
     @classmethod
-    def create(cls, *args: typing.Any, **kwargs: typing.Any) -> typing.Self:
+    def create(cls, *args: object, **kwargs: object) -> typing.Self:
         ref_args = tuple(_create_ref(arg) for arg in args)
         ref_kwargs = frozendict((name, _create_ref(value)) for name, value in kwargs.items())
         return cls(args=ref_args, kwargs=ref_kwargs, hash_value=hash((ref_args, ref_kwargs)))
@@ -69,15 +69,15 @@ class _ACacheMemoryLruKey:
         return self.hash_value
 
     @property
-    def refs(self) -> typing.Iterator[_ACacheMemoryLruRef[typing.Any]]:
+    def refs(self) -> typing.Iterator[_ACacheMemoryLruRef]:
         return (
             value
             for value in itertools.chain(self.args, self.kwargs.values())
             if isinstance(value, _ACacheMemoryLruRef)
         )
 
-    def bind(self, future_by_key: _FutureByKey) -> None:
-        future_by_key_ref = weakref.ref(future_by_key)
+    def bind[V](self, future_by_key: collections.OrderedDict[_ACacheMemoryLruKey, V]) -> None:
+        future_by_key_ref = weakref.ref(typing.cast(_FutureByKey, future_by_key))
         for ref in self.refs:
             ref.bind(future_by_key_ref, self)
 
@@ -128,11 +128,11 @@ class _ACacheMemoryLruWrapperCreated[**P, R]:
     future_by_key: collections.OrderedDict[_ACacheMemoryLruKey, asyncio.Future[R]] = dataclasses.field(
         default_factory=collections.OrderedDict,
     )
-    wrapper_created_by_instance: weakref.WeakKeyDictionary[object, _ACacheMemoryLruWrapperCreated[..., R]] = dataclasses.field(
+    wrapper_created_by_instance: weakref.WeakKeyDictionary[object, _ACacheMemoryLruWrapperCreated[P, R]] = dataclasses.field(
         default_factory=weakref.WeakKeyDictionary,
     )
 
-    def __get__(self, instance: object, owner: type[object] | None = None) -> _ACacheMemoryLruWrapperCreated[..., R]:
+    def __get__(self, instance: object, owner: type[object] | None = None) -> _ACacheMemoryLruWrapperCreated[P, R]:
         if (wrapper_created := self.wrapper_created_by_instance.get(instance)) is None:
             wrapper_created = self.wrapper_created_by_instance.setdefault(
                 instance, _ACacheMemoryLruWrapperCreated(f=self.f, size=self.size),

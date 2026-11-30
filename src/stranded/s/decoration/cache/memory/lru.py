@@ -14,20 +14,20 @@ from .... import F
 from ... import subordinator
 
 
-type _FutureByKey = collections.OrderedDict[_SCacheMemoryLruKey, typing.Any]
+type _FutureByKey = collections.OrderedDict[_SCacheMemoryLruKey, object]
 
 
 @typing.final
-class _SCacheMemoryLruRef[Referent](weakref.ref[Referent]):
+class _SCacheMemoryLruRef(weakref.ref[object]):
     __slots__ = ('future_by_key_ref', 'key')
 
     future_by_key_ref: weakref.ref[_FutureByKey] | None
     key: _SCacheMemoryLruKey | None
 
-    def __new__(cls, referent: Referent) -> typing.Self:
+    def __new__(cls, referent: object) -> typing.Self:
         return super().__new__(cls, referent, cls._discard)
 
-    def __init__(self, referent: Referent) -> None:
+    def __init__(self, referent: object) -> None:
         super().__init__(referent, type(self)._discard)  # type: ignore[call-arg]
         self.future_by_key_ref = None
         self.key = None
@@ -44,13 +44,13 @@ class _SCacheMemoryLruRef[Referent](weakref.ref[Referent]):
         self.key = key
 
 
-def _create_ref(value: typing.Any) -> typing.Hashable:
+def _create_ref(value: object) -> typing.Hashable:
     if not type(value).__weakrefoffset__:
-        return typing.cast(typing.Hashable, value)
+        return value
     try:
         return _SCacheMemoryLruRef(value)
     except TypeError:
-        return typing.cast(typing.Hashable, value)
+        return value
 
 
 @typing.final
@@ -61,7 +61,7 @@ class _SCacheMemoryLruKey:
     hash_value: int = dataclasses.field(compare=False, repr=False)
 
     @classmethod
-    def create(cls, *args: typing.Any, **kwargs: typing.Any) -> typing.Self:
+    def create(cls, *args: object, **kwargs: object) -> typing.Self:
         ref_args = tuple(_create_ref(arg) for arg in args)
         ref_kwargs = frozendict((name, _create_ref(value)) for name, value in kwargs.items())
         return cls(args=ref_args, kwargs=ref_kwargs, hash_value=hash((ref_args, ref_kwargs)))
@@ -70,15 +70,15 @@ class _SCacheMemoryLruKey:
         return self.hash_value
 
     @property
-    def refs(self) -> typing.Iterator[_SCacheMemoryLruRef[typing.Any]]:
+    def refs(self) -> typing.Iterator[_SCacheMemoryLruRef]:
         return (
             value
             for value in itertools.chain(self.args, self.kwargs.values())
             if isinstance(value, _SCacheMemoryLruRef)
         )
 
-    def bind(self, future_by_key: _FutureByKey) -> None:
-        future_by_key_ref = weakref.ref(future_by_key)
+    def bind[V](self, future_by_key: collections.OrderedDict[_SCacheMemoryLruKey, V]) -> None:
+        future_by_key_ref = weakref.ref(typing.cast(_FutureByKey, future_by_key))
         for ref in self.refs:
             ref.bind(future_by_key_ref, self)
 
@@ -98,7 +98,7 @@ class _SCacheMemoryLruExcepterCreated[**P, R]:
     key: _SCacheMemoryLruKey
     lock: threading.Lock
 
-    def __call__(self, *, base_exception: BaseException) -> None:
+    def __call__(self, *, base_exception: BaseException) -> bool:
         match base_exception:
             case Exception():
                 self.future.set_exception(base_exception)
@@ -107,6 +107,7 @@ class _SCacheMemoryLruExcepterCreated[**P, R]:
                     if self.future_by_key.get(self.key) is self.future:
                         del self.future_by_key[self.key]
                 self.future.cancel()
+        return False
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -125,6 +126,16 @@ class _SCacheMemoryLruWrapperCreated[**P, R]:
         default_factory=collections.OrderedDict,
     )
     lock: threading.Lock = dataclasses.field(default_factory=threading.Lock)
+    wrapper_created_by_instance: weakref.WeakKeyDictionary[object, _SCacheMemoryLruWrapperCreated[P, R]] = dataclasses.field(
+        default_factory=weakref.WeakKeyDictionary,
+    )
+
+    def __get__(self, instance: object, owner: type[object] | None = None) -> _SCacheMemoryLruWrapperCreated[P, R]:
+        if (wrapper_created := self.wrapper_created_by_instance.get(instance)) is None:
+            wrapper_created = self.wrapper_created_by_instance.setdefault(
+                instance, _SCacheMemoryLruWrapperCreated(f=self.f, size=self.size),
+            )
+        return wrapper_created
 
     def __call__(
         self,
@@ -160,4 +171,4 @@ class T:
     def __call__[**P, R](self, f: F[P, R], /) -> F[P, R]:
         return subordinator.creating.T(
             wrapper_creating_t=_SCacheMemoryLruWrapperCreating(size=self.size),
-        ).to_created_t(created_t_or_f=f)
+        ).to_created_t(f=f)

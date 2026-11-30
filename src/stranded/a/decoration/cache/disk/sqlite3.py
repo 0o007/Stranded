@@ -53,10 +53,10 @@ class _ACacheDiskSqlite3ReturnerCreated[**P, R]:
 class _ACacheDiskSqlite3WrapperCreated[**P, R]:
     bound_signature: inspect.Signature
     connection: sqlite3.Connection
-    deserialize: typing.Callable[[str], typing.Any]
+    deserialize: typing.Callable[[str], object]
     instance: object = None
     lock: threading.Lock
-    serialize: typing.Callable[[typing.Any], str]
+    serialize: typing.Callable[[object], str]
     signature: inspect.Signature
     table_name: str
 
@@ -66,23 +66,28 @@ class _ACacheDiskSqlite3WrapperCreated[**P, R]:
         **p_kwargs: P.kwargs,
     ) -> tuple[_ACacheDiskSqlite3ExcepterCreated[P, R], _ACacheDiskSqlite3ReturnerCreated[P, R]] | _ACacheDiskSqlite3Cached[P, R]:
         (bound_arguments := self.signature.bind(*p_args, **p_kwargs)).apply_defaults()
-        key = repr((self.instance, bound_arguments.args, tuple(sorted(bound_arguments.kwargs.items()))))
+        args = typing.cast(tuple[object, ...], bound_arguments.args)
+        kwargs = typing.cast(dict[str, object], bound_arguments.kwargs)
+        key = repr((self.instance, args, tuple(sorted(kwargs.items()))))
         with self.lock:
-            row = self.connection.execute(f'SELECT r FROM `{self.table_name}` WHERE key = ?', (key,)).fetchone()
+            row = typing.cast(
+                tuple[str] | None,
+                self.connection.execute(f'SELECT r FROM `{self.table_name}` WHERE key = ?', (key,)).fetchone(),
+            )
         if row is not None:
-            return _ACacheDiskSqlite3Cached(self.deserialize(row[0]))
+            return _ACacheDiskSqlite3Cached(typing.cast(R, self.deserialize(row[0])))
         return _ACacheDiskSqlite3ExcepterCreated(), _ACacheDiskSqlite3ReturnerCreated(self, key)
 
-    def __get__(self, instance: object, owner: type[object] | None = None) -> _ACacheDiskSqlite3WrapperCreated[..., R]:
+    def __get__(self, instance: object, owner: type[object] | None = None) -> _ACacheDiskSqlite3WrapperCreated[P, R]:
         return dataclasses.replace(self, instance=instance, signature=self.bound_signature)
 
 
 @typing.final
 @dataclasses.dataclass(frozen=True, kw_only=True, slots=True)
 class _ACacheDiskSqlite3WrapperCreating:
-    deserialize: typing.Callable[[str], typing.Any]
+    deserialize: typing.Callable[[str], object]
     path: pathlib.Path
-    serialize: typing.Callable[[typing.Any], str]
+    serialize: typing.Callable[[object], str]
     version: str
 
     def to_created_t[**P, R](self, *, f: F[P, R]) -> _ACacheDiskSqlite3WrapperCreated[P, R]:
@@ -108,9 +113,9 @@ class _ACacheDiskSqlite3WrapperCreating:
 @typing.final
 @dataclasses.dataclass(frozen=True, kw_only=True, slots=True)
 class T:
-    deserialize: typing.Callable[[str], typing.Any] = ast.literal_eval
+    deserialize: typing.Callable[[str], object] = ast.literal_eval
     path: pathlib.Path = pathlib.Path.home() / '.cache' / 'stranded' / 'sqlite3' / 'db'
-    serialize: typing.Callable[[typing.Any], str] = repr
+    serialize: typing.Callable[[object], str] = repr
     version: str = '0.0.0'
 
     def __call__[**P, R](self, f: F[P, R], /) -> F[P, R]:

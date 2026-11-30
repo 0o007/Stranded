@@ -68,7 +68,7 @@ class _AThrottleWrapperCreated[**P, R]:
     max_waiting: int
     condition: asyncio.Condition = dataclasses.field(default_factory=asyncio.Condition)
     state: _AThrottleState = dataclasses.field(default_factory=_AThrottleState)
-    wrapper_created_by_instance: weakref.WeakKeyDictionary[object, _AThrottleWrapperCreated[..., R]] = (
+    wrapper_created_by_instance: weakref.WeakKeyDictionary[object, _AThrottleWrapperCreated[P, R]] = (
         dataclasses.field(default_factory=weakref.WeakKeyDictionary)
     )
 
@@ -91,7 +91,7 @@ class _AThrottleWrapperCreated[**P, R]:
         exiter = _AThrottleExiter(condition=self.condition, max_running=self.max_running, state=state)
         return _AThrottleExcepterCreated(exiter), _AThrottleReturnerCreated(exiter)
 
-    def __get__(self, instance: object, owner: type[object] | None = None) -> _AThrottleWrapperCreated[..., R]:
+    def __get__(self, instance: object, owner: type[object] | None = None) -> _AThrottleWrapperCreated[P, R]:
         if (wrapper_created := self.wrapper_created_by_instance.get(instance)) is None:
             wrapper_created = self.wrapper_created_by_instance.setdefault(
                 instance, _AThrottleWrapperCreated(max_running=self.max_running, max_waiting=self.max_waiting),

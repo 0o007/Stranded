@@ -39,7 +39,7 @@ class _ARetryWrapperCreated[**P, R]:
     ) -> tuple[_ARetryExcepterCreated[P, R], _ARetryReturnerCreated[P, R]]:
         return _ARetryExcepterCreated(n=self.n), _ARetryReturnerCreated()
 
-    def __get__(self, instance: object, owner: type[object] | None = None) -> _ARetryWrapperCreated[..., R]:
+    def __get__(self, instance: object, owner: type[object] | None = None) -> _ARetryWrapperCreated[P, R]:
         return self
 
 

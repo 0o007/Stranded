@@ -7,13 +7,18 @@ import weakref
 
 import pytest
 
+from stranded.a.decoration import subordinator
 from stranded.a.decoration.cache.memory import lru
 
 
-def get_future_by_key(composed: typing.Any) -> collections.OrderedDict[typing.Any, typing.Any]:
-    wrapper_created = composed.wrapper_created_ts_tuple[0]
+def get_future_by_key(f: object) -> collections.OrderedDict[lru._ACacheMemoryLruKey, asyncio.Future[object]]:
+    assert isinstance(f, subordinator.created.T)
+    wrapper_created = f.wrapper_created_ts_tuple[0]
     assert isinstance(wrapper_created, lru._ACacheMemoryLruWrapperCreated)
-    return wrapper_created.future_by_key
+    return typing.cast(
+        collections.OrderedDict[lru._ACacheMemoryLruKey, asyncio.Future[object]],
+        wrapper_created.future_by_key,
+    )
 
 
 @pytest.mark.asyncio

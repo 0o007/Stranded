@@ -5,4 +5,4 @@ lazy from . import cons, decoration, execution, snoc, state
 import typing
 
 
-type F[**P, R] = typing.Callable[P, typing.Coroutine[typing.Any, typing.Any, R]]
+type F[**P, R] = typing.Callable[P, typing.Coroutine[object, typing.Never, R]]

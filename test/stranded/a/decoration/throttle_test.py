@@ -1,22 +1,15 @@
 import asyncio
 import gc
-import typing
 import weakref
 
 import pytest
-import pytest_asyncio
 
 from stranded.a.decoration import throttle
 
 
-@pytest_asyncio.fixture(autouse=True)
-async def set_eager_task_factory() -> typing.AsyncGenerator[None, None]:
-    asyncio.get_running_loop().set_task_factory(asyncio.eager_task_factory)
-    yield
-
-
 @pytest.mark.asyncio
 async def test_throttle_additive_increase_adds_1() -> None:
+    asyncio.get_running_loop().set_task_factory(asyncio.eager_task_factory)
     event = asyncio.Event()
     n_running = 0
 
@@ -38,6 +31,7 @@ async def test_throttle_additive_increase_adds_1() -> None:
 
 @pytest.mark.asyncio
 async def test_max_running_caps_concurrency() -> None:
+    asyncio.get_running_loop().set_task_factory(asyncio.eager_task_factory)
     event = asyncio.Event()
     n_running = 0
 
@@ -86,6 +80,7 @@ async def test_exception_does_not_deadlock() -> None:
 
 @pytest.mark.asyncio
 async def test_exceptions_shrink_cap() -> None:
+    asyncio.get_running_loop().set_task_factory(asyncio.eager_task_factory)
     event = asyncio.Event()
     n_running = 0
 
@@ -123,6 +118,7 @@ async def test_exceptions_shrink_cap() -> None:
 
 @pytest.mark.asyncio
 async def test_max_waiting_rejects() -> None:
+    asyncio.get_running_loop().set_task_factory(asyncio.eager_task_factory)
     event = asyncio.Event()
 
     @throttle.T(max_waiting=1)
@@ -140,6 +136,7 @@ async def test_max_waiting_rejects() -> None:
 
 @pytest.mark.asyncio
 async def test_cancelled_waiter_frees_its_place() -> None:
+    asyncio.get_running_loop().set_task_factory(asyncio.eager_task_factory)
     event = asyncio.Event()
 
     @throttle.T(max_waiting=1)
@@ -159,6 +156,7 @@ async def test_cancelled_waiter_frees_its_place() -> None:
 
 @pytest.mark.asyncio
 async def test_cancelled_runner_frees_its_place() -> None:
+    asyncio.get_running_loop().set_task_factory(asyncio.eager_task_factory)
     event = asyncio.Event()
 
     @throttle.T()
@@ -176,6 +174,7 @@ async def test_cancelled_runner_frees_its_place() -> None:
 
 @pytest.mark.asyncio
 async def test_method_is_per_instance() -> None:
+    asyncio.get_running_loop().set_task_factory(asyncio.eager_task_factory)
     event = asyncio.Event()
     n_running = 0
 

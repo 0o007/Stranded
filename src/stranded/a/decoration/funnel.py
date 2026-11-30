@@ -56,7 +56,7 @@ class _AFunnelReturnerCreated[**P, R]:
 @dataclasses.dataclass(frozen=True, kw_only=True, slots=True)
 class _AFunnelWrapperCreated[**P, R]:
     future_by_key: dict[_Key, asyncio.Future[R]] = dataclasses.field(default_factory=dict)
-    wrapper_created_by_instance: weakref.WeakKeyDictionary[object, _AFunnelWrapperCreated[..., R]] = dataclasses.field(
+    wrapper_created_by_instance: weakref.WeakKeyDictionary[object, _AFunnelWrapperCreated[P, R]] = dataclasses.field(
         default_factory=weakref.WeakKeyDictionary,
     )
 
@@ -68,13 +68,13 @@ class _AFunnelWrapperCreated[**P, R]:
         key: _Key = (tuple(p_args), frozendict(p_kwargs))
         if (future := self.future_by_key.get(key)) is not None:
             return _AFunnelCached(future)
-        future = self.future_by_key[key] = asyncio.get_running_loop().create_future()
+        future = self.future_by_key[key] = typing.cast(asyncio.Future[R], asyncio.get_running_loop().create_future())
         return (
             _AFunnelExcepterCreated(future, self.future_by_key, key),
             _AFunnelReturnerCreated(future, self.future_by_key, key),
         )
 
-    def __get__(self, instance: object, owner: type[object] | None = None) -> _AFunnelWrapperCreated[..., R]:
+    def __get__(self, instance: object, owner: type[object] | None = None) -> _AFunnelWrapperCreated[P, R]:
         if (wrapper_created := self.wrapper_created_by_instance.get(instance)) is None:
             wrapper_created = self.wrapper_created_by_instance.setdefault(instance, _AFunnelWrapperCreated())
         return wrapper_created
