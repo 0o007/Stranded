@@ -170,7 +170,7 @@ module = [
     'test.stranded.a.cons_test',
     'test.stranded.a.decoration.cache.disk.sqlite3_test',
     'test.stranded.a.decoration.cache.memory.lru_test',
-    'test.stranded.a.decoration.herd_test',
+    'test.stranded.a.decoration.funnel_test',
     'test.stranded.a.decoration.subordinator_test',
     'test.stranded.a.decoration.throttle_test',
     'test.stranded.a.snoc_test',

@@ -148,7 +148,7 @@ async def test_rejected_throttle_releases_outer_throttle() -> None:
 async def test_stacks_into_one_subordinator() -> None:
 
     @lru.T()
-    @funnel.AHerd()
+    @funnel.T()
     @retry.T()
     async def foo() -> None: ...
 

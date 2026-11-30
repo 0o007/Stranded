@@ -19,7 +19,7 @@ async def set_eager_task_factory() -> typing.AsyncGenerator[None, None]:
 async def test_does_not_memoize() -> None:
     call_count = 0
 
-    @funnel.AHerd()
+    @funnel.T()
     async def foo() -> None:
         nonlocal call_count
         call_count += 1
@@ -34,7 +34,7 @@ async def test_herds_only_call_once() -> None:
     call_count = 0
     event = asyncio.Event()
 
-    @funnel.AHerd()
+    @funnel.T()
     async def foo() -> None:
         nonlocal call_count
         await event.wait()
@@ -52,7 +52,7 @@ async def test_separate_calls_do_not_coalesce_after_completion() -> None:
     call_count = 0
     event = asyncio.Event()
 
-    @funnel.AHerd()
+    @funnel.T()
     async def foo() -> None:
         nonlocal call_count
         await event.wait()
@@ -75,7 +75,7 @@ async def test_different_keys_do_not_coalesce() -> None:
     call_count = 0
     event = asyncio.Event()
 
-    @funnel.AHerd()
+    @funnel.T()
     async def foo(_: object) -> None:
         nonlocal call_count
         await event.wait()
@@ -96,7 +96,7 @@ async def test_return_value_is_shared_with_herd() -> None:
     call_count = 0
     event = asyncio.Event()
 
-    @funnel.AHerd()
+    @funnel.T()
     async def foo() -> int:
         nonlocal call_count
         await event.wait()
@@ -117,7 +117,7 @@ async def test_method() -> None:
     event = asyncio.Event()
 
     class Foo:
-        @funnel.AHerd()
+        @funnel.T()
         async def foo(self) -> int:
             nonlocal call_count
             await event.wait()
@@ -144,7 +144,7 @@ async def test_exceptions_propagate_to_herd() -> None:
 
     class FooException(Exception): ...
 
-    @funnel.AHerd()
+    @funnel.T()
     async def foo() -> None:
         nonlocal call_count
         await event.wait()
@@ -165,7 +165,7 @@ async def test_exceptions_are_not_memoized() -> None:
 
     class FooException(Exception): ...
 
-    @funnel.AHerd()
+    @funnel.T()
     async def foo() -> None:
         nonlocal call_count
         call_count += 1
@@ -184,7 +184,7 @@ async def test_exceptions_are_not_memoized() -> None:
 async def test_method_does_not_keep_its_instance_alive() -> None:
 
     class Foo:
-        @funnel.AHerd()
+        @funnel.T()
         async def foo(self) -> None: ...
 
     foo = Foo()
@@ -201,7 +201,7 @@ async def test_cancelled_call_does_not_block_later_calls() -> None:
     call_count = 0
     event = asyncio.Event()
 
-    @funnel.AHerd()
+    @funnel.T()
     async def foo() -> int:
         nonlocal call_count
         call_count += 1
