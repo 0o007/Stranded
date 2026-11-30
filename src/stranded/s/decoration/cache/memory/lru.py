@@ -10,18 +10,19 @@ import threading
 import typing
 import weakref
 
-from . import F, subordinator
+from .... import F
+from ... import subordinator
 
 
-type _FutureByKey = collections.OrderedDict[_SLruCacheKey, typing.Any]
+type _FutureByKey = collections.OrderedDict[_SCacheMemoryLruKey, typing.Any]
 
 
 @typing.final
-class _SLruCacheRef[Referent](weakref.ref[Referent]):
+class _SCacheMemoryLruRef[Referent](weakref.ref[Referent]):
     __slots__ = ('future_by_key_ref', 'key')
 
     future_by_key_ref: weakref.ref[_FutureByKey] | None
-    key: _SLruCacheKey | None
+    key: _SCacheMemoryLruKey | None
 
     def __new__(cls, referent: Referent) -> typing.Self:
         return super().__new__(cls, referent, cls._discard)
@@ -38,7 +39,7 @@ class _SLruCacheRef[Referent](weakref.ref[Referent]):
         if (future_by_key := future_by_key_ref()) is not None:
             future_by_key.pop(key, None)
 
-    def bind(self, future_by_key_ref: weakref.ref[_FutureByKey], key: _SLruCacheKey) -> None:
+    def bind(self, future_by_key_ref: weakref.ref[_FutureByKey], key: _SCacheMemoryLruKey) -> None:
         self.future_by_key_ref = future_by_key_ref
         self.key = key
 
@@ -47,14 +48,14 @@ def _create_ref(value: typing.Any) -> typing.Hashable:
     if not type(value).__weakrefoffset__:
         return typing.cast(typing.Hashable, value)
     try:
-        return _SLruCacheRef(value)
+        return _SCacheMemoryLruRef(value)
     except TypeError:
         return typing.cast(typing.Hashable, value)
 
 
 @typing.final
 @dataclasses.dataclass(frozen=True, kw_only=True, slots=True)
-class _SLruCacheKey:
+class _SCacheMemoryLruKey:
     args: tuple[typing.Hashable, ...]
     kwargs: frozendict[str, typing.Hashable]
     hash_value: int = dataclasses.field(compare=False, repr=False)
@@ -69,11 +70,11 @@ class _SLruCacheKey:
         return self.hash_value
 
     @property
-    def refs(self) -> typing.Iterator[_SLruCacheRef[typing.Any]]:
+    def refs(self) -> typing.Iterator[_SCacheMemoryLruRef[typing.Any]]:
         return (
             value
             for value in itertools.chain(self.args, self.kwargs.values())
-            if isinstance(value, _SLruCacheRef)
+            if isinstance(value, _SCacheMemoryLruRef)
         )
 
     def bind(self, future_by_key: _FutureByKey) -> None:
@@ -83,7 +84,7 @@ class _SLruCacheKey:
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
-class _SLruCacheCached[**P, R]:
+class _SCacheMemoryLruCached[**P, R]:
     future: concurrent.futures.Future[R]
 
     def __call__(self) -> R:
@@ -91,10 +92,10 @@ class _SLruCacheCached[**P, R]:
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
-class _SLruCacheExcepterCreated[**P, R]:
+class _SCacheMemoryLruExcepterCreated[**P, R]:
     future: concurrent.futures.Future[R]
-    future_by_key: collections.OrderedDict[_SLruCacheKey, concurrent.futures.Future[R]]
-    key: _SLruCacheKey
+    future_by_key: collections.OrderedDict[_SCacheMemoryLruKey, concurrent.futures.Future[R]]
+    key: _SCacheMemoryLruKey
     lock: threading.Lock
 
     def __call__(self, *, base_exception: BaseException) -> None:
@@ -109,7 +110,7 @@ class _SLruCacheExcepterCreated[**P, R]:
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
-class _SLruCacheReturnerCreated[**P, R]:
+class _SCacheMemoryLruReturnerCreated[**P, R]:
     future: concurrent.futures.Future[R]
 
     def __call__(self, *, r: R) -> None:
@@ -117,10 +118,10 @@ class _SLruCacheReturnerCreated[**P, R]:
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True, slots=True)
-class _SLruCacheWrapperCreated[**P, R]:
+class _SCacheMemoryLruWrapperCreated[**P, R]:
     f: F[P, R]
     size: int
-    future_by_key: collections.OrderedDict[_SLruCacheKey, concurrent.futures.Future[R]] = dataclasses.field(
+    future_by_key: collections.OrderedDict[_SCacheMemoryLruKey, concurrent.futures.Future[R]] = dataclasses.field(
         default_factory=collections.OrderedDict,
     )
     lock: threading.Lock = dataclasses.field(default_factory=threading.Lock)
@@ -129,27 +130,27 @@ class _SLruCacheWrapperCreated[**P, R]:
         self,
         *p_args: P.args,
         **p_kwargs: P.kwargs,
-    ) -> tuple[_SLruCacheExcepterCreated[P, R], _SLruCacheReturnerCreated[P, R]] | _SLruCacheCached[P, R]:
-        key = _SLruCacheKey.create(*p_args, **p_kwargs)
+    ) -> tuple[_SCacheMemoryLruExcepterCreated[P, R], _SCacheMemoryLruReturnerCreated[P, R]] | _SCacheMemoryLruCached[P, R]:
+        key = _SCacheMemoryLruKey.create(*p_args, **p_kwargs)
         with self.lock:
             if (future := self.future_by_key.get(key)) is not None:
                 with contextlib.suppress(KeyError):
                     self.future_by_key.move_to_end(key)
-                return _SLruCacheCached(future)
+                return _SCacheMemoryLruCached(future)
             while self.future_by_key and self.size <= len(self.future_by_key):
                 self.future_by_key.popitem(last=False)
             future = concurrent.futures.Future()
             self.future_by_key[key] = future
             key.bind(self.future_by_key)
-        return _SLruCacheExcepterCreated(future, self.future_by_key, key, self.lock), _SLruCacheReturnerCreated(future)
+        return _SCacheMemoryLruExcepterCreated(future, self.future_by_key, key, self.lock), _SCacheMemoryLruReturnerCreated(future)
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True, slots=True)
-class _SLruCacheWrapperCreating:
+class _SCacheMemoryLruWrapperCreating:
     size: int
 
-    def to_created_t[**P, R](self, *, f: F[P, R]) -> _SLruCacheWrapperCreated[P, R]:
-        return _SLruCacheWrapperCreated(f=f, size=self.size)
+    def to_created_t[**P, R](self, *, f: F[P, R]) -> _SCacheMemoryLruWrapperCreated[P, R]:
+        return _SCacheMemoryLruWrapperCreated(f=f, size=self.size)
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True, slots=True)
@@ -158,5 +159,5 @@ class T:
 
     def __call__[**P, R](self, f: F[P, R], /) -> F[P, R]:
         return subordinator.creating.T(
-            wrapper_creating_t=_SLruCacheWrapperCreating(size=self.size),
+            wrapper_creating_t=_SCacheMemoryLruWrapperCreating(size=self.size),
         ).to_created_t(created_t_or_f=f)

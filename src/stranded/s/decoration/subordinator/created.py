@@ -5,7 +5,8 @@ import types
 import typing
 import weakref
 
-from .. import excepter, F, returner, wrapper
+from ... import F
+from .. import excepter, returner, wrapper
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True, slots=True)

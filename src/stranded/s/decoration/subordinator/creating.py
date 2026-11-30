@@ -2,7 +2,8 @@ __all__ = ['T']
 
 import dataclasses
 
-from .. import F, wrapper
+from ... import F
+from .. import wrapper
 from . import created
 
 

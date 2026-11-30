@@ -9,19 +9,19 @@ import weakref
 
 import pytest
 
-from stranded.s import lru_cache
+from stranded.s.decoration.cache.memory import lru
 
 
 def get_future_by_key(composed: typing.Any) -> collections.OrderedDict[typing.Any, typing.Any]:
     wrapper_created = composed.wrapper_created_ts_tuple[0]
-    assert isinstance(wrapper_created, lru_cache._SLruCacheWrapperCreated)
+    assert isinstance(wrapper_created, lru._SCacheMemoryLruWrapperCreated)
     return wrapper_created.future_by_key
 
 
 def test_zero_args() -> None:
     call_count = 0
 
-    @lru_cache.T()
+    @lru.T()
     def foo() -> None:
         nonlocal call_count
         call_count += 1
@@ -35,7 +35,7 @@ def test_zero_args() -> None:
 def test_primitive_arg(arg: object) -> None:
     call_count = 0
 
-    @lru_cache.T()
+    @lru.T()
     def foo(_: object) -> int:
         nonlocal call_count
         call_count += 1
@@ -51,7 +51,7 @@ def test_arg_is_not_kept_alive() -> None:
 
     class Arg: ...
 
-    @lru_cache.T()
+    @lru.T()
     def foo(_: object) -> int:
         nonlocal call_count
         call_count += 1
@@ -74,7 +74,7 @@ def test_kwarg_is_not_kept_alive() -> None:
 
     class Arg: ...
 
-    @lru_cache.T()
+    @lru.T()
     def foo(*, _: object) -> None: ...
 
     arg = Arg()
@@ -91,7 +91,7 @@ def test_kwarg_is_not_kept_alive() -> None:
 def test_kwarg_order_shares_a_memo() -> None:
     call_count = 0
 
-    @lru_cache.T()
+    @lru.T()
     def foo(*, a: int, b: int) -> int:
         nonlocal call_count
         call_count += 1
@@ -105,7 +105,7 @@ def test_kwarg_order_shares_a_memo() -> None:
 def test_arg_that_has_no_weak_reference_is_memoized() -> None:
     call_count = 0
 
-    @lru_cache.T()
+    @lru.T()
     def foo(_: object) -> int:
         nonlocal call_count
         call_count += 1
@@ -124,7 +124,7 @@ def test_equal_args_share_a_memo() -> None:
     class Arg:
         value: int
 
-    @lru_cache.T()
+    @lru.T()
     def foo(_: object) -> int:
         nonlocal call_count
         call_count += 1
@@ -143,7 +143,7 @@ def test_equal_args_share_a_memo() -> None:
 
 def test_unhashable_arg_raises() -> None:
 
-    @lru_cache.T()
+    @lru.T()
     def foo(_: object) -> None: ...
 
     with pytest.raises(TypeError):
@@ -154,7 +154,7 @@ def test_method() -> None:
     call_count = 0
 
     class Foo:
-        @lru_cache.T()
+        @lru.T()
         def foo(self) -> int:
             nonlocal call_count
             call_count += 1
@@ -175,7 +175,7 @@ def test_method_does_not_keep_its_instance_alive() -> None:
     class Arg: ...
 
     class Foo:
-        @lru_cache.T()
+        @lru.T()
         def foo(self, _: object) -> None: ...
 
     foo, arg = Foo(), Arg()
@@ -193,7 +193,7 @@ def test_classmethod() -> None:
 
     class Foo:
         @classmethod
-        @lru_cache.T()
+        @lru.T()
         def foo(cls) -> None:
             nonlocal call_count
             call_count += 1
@@ -217,7 +217,7 @@ def test_size_expires_memos() -> None:
 
     class Foo:
 
-        @lru_cache.T(size=1)
+        @lru.T(size=1)
         def foo(self, _: object) -> None:
             nonlocal call_count
             call_count += 1
@@ -234,7 +234,7 @@ def test_size_method_is_per_instance() -> None:
 
     class Foo:
 
-        @lru_cache.T(size=1)
+        @lru.T(size=1)
         def foo(self, _: object) -> None:
             nonlocal call_count
             call_count += 1
@@ -269,7 +269,7 @@ def test_size_classmethod_is_per_declaration() -> None:
     class Foo:
 
         @classmethod
-        @lru_cache.T(size=3)
+        @lru.T(size=3)
         def foo(cls, _: object) -> None:
             nonlocal call_count
             call_count += 1
@@ -304,7 +304,7 @@ def test_size_staticmethod_is_per_declaration() -> None:
     class Foo:
 
         @staticmethod
-        @lru_cache.T(size=1)
+        @lru.T(size=1)
         def foo(_: object) -> None:
             nonlocal call_count
             call_count += 1
@@ -337,7 +337,7 @@ def test_herds_only_call_once() -> None:
     call_count = 0
     event = threading.Event()
 
-    @lru_cache.T()
+    @lru.T()
     def foo() -> None:
         nonlocal call_count
         event.wait()
@@ -357,7 +357,7 @@ def test_self_referential_return_annotation() -> None:
 
     @dataclasses.dataclass(eq=False)
     class Foo:
-        @lru_cache.T()
+        @lru.T()
         def foo(self) -> Foo | None:
             return None
 
@@ -369,7 +369,7 @@ def test_self_referential_return_annotation_classmethod() -> None:
     @dataclasses.dataclass
     class Foo:
         @classmethod
-        @lru_cache.T()
+        @lru.T()
         def foo(cls) -> Foo | None:
             return None
 
@@ -382,7 +382,7 @@ def test_exceptions_are_saved() -> None:
     class FooException(Exception):
         ...
 
-    @lru_cache.T()
+    @lru.T()
     def foo() -> None:
         nonlocal call_count
         call_count += 1
@@ -403,7 +403,7 @@ def test_base_exceptions_are_not_saved() -> None:
     class FooBaseException(BaseException):
         ...
 
-    @lru_cache.T()
+    @lru.T()
     def foo() -> int:
         nonlocal call_count
         call_count += 1
@@ -428,7 +428,7 @@ def test_base_exception_cancels_waiters() -> None:
     class FooBaseException(BaseException):
         ...
 
-    @lru_cache.T()
+    @lru.T()
     def foo() -> int:
         nonlocal call_count
         call_count += 1

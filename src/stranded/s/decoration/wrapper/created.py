@@ -2,7 +2,8 @@ __all__ = ['T']
 
 import typing
 
-from .. import excepter, F, returner
+from ... import F
+from .. import excepter, returner
 
 
 class T[**P, R](typing.Protocol):
