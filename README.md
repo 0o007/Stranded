@@ -1,9 +1,9 @@
 # Stranded
 
-Composable decorators for caching, retrying, throttling, logging, and building
-command-line interfaces. Every decorator works on both plain and `async def`
-functions, picking the threading or asyncio implementation from the function it
-wraps.
+Composable decorators for caching, retrying, throttling and logging, a
+command-line parser built from function signatures, and sender pipelines in the
+style of C++26 `std::execution`. Everything comes in two packages with the same
+layout: `stranded.a` for `async def` functions and `stranded.s` for plain ones.
 
 Stranded is alpha software. The API changes between releases.
 
@@ -13,26 +13,29 @@ Stranded is alpha software. The API changes between releases.
 pip install stranded
 ```
 
-Python 3.13 or newer is required. There are no runtime dependencies.
+Python 3.15 or newer is required. There are no runtime dependencies.
 
 ## Usage
 
-Each decorator is a frozen dataclass. Configure it with keyword arguments and
-apply it to a function. The same decorator works for sync and async code.
+Each public class is a frozen dataclass named `T`, so you import its module and
+configure it with keyword arguments. Choose `stranded.a` or `stranded.s` by the
+kind of function you are wrapping. Both packages have the same modules with the
+same parameters.
 
 ```python
 import asyncio
 
-from stranded.functools import LruCache, Retry, Throttle
+from stranded.a.decoration import retry, throttle
+from stranded.s.decoration.cache.memory import lru
 
 
-@LruCache(size=128)
+@lru.T(size=128)
 def fib(n: int) -> int:
     return n if n < 2 else fib(n - 1) + fib(n - 2)
 
 
-@Retry(n=3)
-@Throttle(max_running=4)
+@retry.T(n=3)
+@throttle.T(max_running=4)
 async def fetch(url: str) -> str:
     await asyncio.sleep(0)
     return url
@@ -42,54 +45,61 @@ print(fib(40))
 print(asyncio.run(fetch('https://example.com')))
 ```
 
-### functools
+### decoration
 
-- `LruCache(size=...)` memoizes by argument, sharing one in-flight result
-  between concurrent callers.
-- `Herd()` collapses concurrent calls with the same arguments into one call,
-  without memoizing the result.
-- `Retry(n=...)` re-invokes the function when it raises, up to `n` times.
-- `Throttle(max_running=..., max_waiting=...)` bounds concurrency. The running
-  cap grows additively while calls succeed and halves when a call raises.
+- `cache.memory.lru.T(size=...)` memoizes by argument and shares one in-flight
+  result between concurrent callers.
+- `cache.disk.sqlite3.T(path=..., version=...)` memoizes to a SQLite database
+  on disk, so results survive across processes. Changing `version` starts a
+  fresh cache. Results are written with `repr` and read back with
+  `ast.literal_eval` unless you pass `serialize` and `deserialize`.
+- `funnel.T()` collapses concurrent calls with the same arguments into one
+  call, without memoizing the result.
+- `retry.T(n=...)` calls the function again when it raises an `Exception`, up
+  to `n` times.
+- `throttle.T(max_running=..., max_waiting=...)` bounds concurrency. The
+  running cap grows by one while calls succeed and halves when a call raises. A
+  call that would wait beyond `max_waiting` raises `AThrottleException`
+  (`SThrottleException` in `stranded.s`).
+- `log.T()` logs a function's call, return value and exceptions.
 
-Each also has an instance with default settings, spelled in lowercase:
-`lru_cache`, `herd`, `retry`, `throttle`.
+### log
 
-### logging
-
-`Logger` logs a function's call, return value, and exceptions at configurable
-levels.
+`log.T` logs to a logger named after the function, `<module>.<qualname>`. It
+chooses each record's level by calling a function: `call_level` with the call's
+arguments, `return_level` with the return value, and `except_level` with the
+exception. By default, calls log at `DEBUG`, returns at `INFO` (`WARNING` for
+`None`), and exceptions at `ERROR` (`DEBUG` for a `BaseException` that is not
+an `Exception`).
 
 ```python
 import logging
 
-from stranded.logging import Logger
+from stranded.s.decoration import log
 
 logging.basicConfig(level=logging.DEBUG)
 
 
-@Logger(call_level='DEBUG', return_level='INFO', exception_level='ERROR')
+@log.T(return_level=lambda r: 'WARNING' if r < 0 else 'INFO')
 def add(a: int, b: int) -> int:
     return a + b
 
 
 add(1, 2)
+add(1, -2)
 ```
 
-### sqlite3
-
-`Db` memoizes a function's results to a SQLite database on disk, so results
-survive across processes.
+### Disk cache
 
 ```python
 import pathlib
 import tempfile
 
-from stranded.sqlite3 import Db
+from stranded.s.decoration.cache.disk import sqlite3
 
 with tempfile.TemporaryDirectory() as tmp:
 
-    @Db(path=pathlib.Path(tmp) / 'db')
+    @sqlite3.T(path=pathlib.Path(tmp) / 'db')
     def expensive(key: str) -> str:
         print('computing', key)
         return key.upper()
@@ -98,24 +108,27 @@ with tempfile.TemporaryDirectory() as tmp:
     print(expensive('a'))
 ```
 
-### argparse
+### cli
 
-`ArgumentParser` builds a command-line parser from a function's signature and
-type hints. Flags come before positionals, a boolean flag is spelled with one
-dash, and a valued flag with two. Parsers compose with `|`, so flags shared
-across subcommands can be written once.
+`cli.parser.T` turns a function into a `cli.command.T`. Calling the command
+with argv parses it against the function's signature and type hints, then calls
+the function. Flags come before positionals. A boolean flag is spelled with one
+dash and a valued flag with two. Commands compose with `|`, so flags shared
+across subcommands can be written once. `to_long_str()` renders help from the
+signature, `typing.Annotated` descriptions and the docstring. In `stranded.a`,
+commands wrap `async def` functions and are awaited.
 
 ```python
-from stranded.argparse import ArgumentParser
+from stranded.s import cli
 
 
-@ArgumentParser()
+@cli.parser.T()
 def verbose_flag(*, verbose: bool = False) -> None:
     if verbose:
         print('verbose on')
 
 
-@ArgumentParser()
+@cli.parser.T()
 def main(name: str, /, *, count: int = 1) -> None:
     for _ in range(count):
         print(f'hello, {name}')
@@ -124,11 +137,70 @@ def main(name: str, /, *, count: int = 1) -> None:
 (verbose_flag | main)('-verbose', '--count', '2', 'world')
 ```
 
-### Explicit sync and async variants
+`demo/cli.py` adds subcommands, help and a log-level flag. Run it with
+`python -m demo -help`.
 
-The top-level decorators dispatch on whether the wrapped function is a
-coroutine function. To pin one, import from the `asyncio` or `threading`
-subpackage instead, for example `stranded.functools.asyncio.LruCache`.
+### execution
+
+`execution` builds pipelines on the model of C++26 `std::execution` (P2300).
+A sender does nothing until `connector.T.of_sender_t(sender_t)` connects it,
+and the result is awaited in `stranded.a` or called in `stranded.s`. `just`
+starts a pipeline, `then` adds a step, and `upon_error` and `upon_stopped`
+recover from an exception or a cancellation.
+
+```python
+import asyncio
+
+from stranded.a.execution import connector, just, then, upon_error
+
+
+async def parse(s: str) -> int:
+    return int(s)
+
+
+async def recover(exception: Exception) -> int:
+    return 0
+
+
+async def main() -> None:
+    for s in ('42', 'x'):
+        sender_t = just.T()(s) | then.T()(parse) | upon_error.T()(recover)
+        i = await connector.T.of_sender_t(sender_t)
+        print(i)
+
+
+asyncio.run(main())
+```
+
+An executor runs a function somewhere else. `thread_pool.T` runs it on a
+`concurrent.futures.ThreadPoolExecutor` that you own, and in `stranded.a`,
+`loop.T` runs it on a given event loop. `schedule.T(executor_t=...)` binds a
+function to an executor, and `when_all.T(...)` runs functions and returns their
+results in order.
+
+```python
+import asyncio
+import concurrent.futures
+import threading
+
+from stranded.a.execution import schedule, thread_pool
+
+
+async def where() -> str:
+    return threading.current_thread().name
+
+
+async def main() -> None:
+    with concurrent.futures.ThreadPoolExecutor() as thread_pool_executor:
+        f = schedule.T(executor_t=thread_pool.T(thread_pool_executor))(where)
+        print(await f())
+
+
+asyncio.run(main())
+```
+
+`src/stranded/a/execution/DESIGN.md` describes how the pipeline maps onto
+P2300 and where it differs.
 
 ## Development
 
@@ -136,6 +208,9 @@ subpackage instead, for example `stranded.functools.asyncio.LruCache`.
 pip install -e '.[test]'
 pytest
 ```
+
+`pytest` also runs mypy, in strict mode with no `Any` allowed, on every source
+and test module.
 
 ## License
 
