@@ -72,9 +72,9 @@ def test_equal_lists_are_equal_and_hash_equal() -> None:
 
 def test_repr_round_trips() -> None:
     snoc_t = snoc.T.of_last('a') + 'b'
-    assert repr(snoc_t) == "T(value_or_none=(T(value_or_none=(T(value_or_none=None), 'a')), 'b'))"
+    assert repr(snoc_t) == "T(_value_or_none=(T(_value_or_none=(T(_value_or_none=None), 'a')), 'b'))"
     assert eval(repr(snoc_t), {'T': snoc.T}) == snoc_t
-    assert repr(snoc.T[str, typing.Literal[False]].of()) == 'T(value_or_none=None)'
+    assert repr(snoc.T[str, typing.Literal[False]].of()) == 'T(_value_or_none=None)'
 
 
 def test_long_list_does_not_recurse() -> None:
