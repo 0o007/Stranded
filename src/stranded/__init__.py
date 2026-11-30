@@ -10,7 +10,6 @@ if _typing.TYPE_CHECKING:
     from . import builtins
     from . import composer_
     from .composer_ import Composer
-    from . import execution
     from . import functools
     from . import logging
     from . import sqlite3
@@ -26,7 +25,6 @@ def __getattr__(name: str) -> _typing.Any:
         case 'builtins': return _importlib.import_module('.builtins', __name__)
         case 'composer_': return _importlib.import_module('.composer_', __name__)
         case 'Composer': return _importlib.import_module('.composer_', __name__).Composer
-        case 'execution': return _importlib.import_module('.execution', __name__)
         case 'functools': return _importlib.import_module('.functools', __name__)
         case 'logging': return _importlib.import_module('.logging', __name__)
         case 'sqlite3': return _importlib.import_module('.sqlite3', __name__)
@@ -42,7 +40,6 @@ __all__ = (
     'builtins',
     'composer_',
     'Composer',
-    'execution',
     'functools',
     'logging',
     'sqlite3',
