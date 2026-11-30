@@ -37,7 +37,7 @@ class T[R]:
         signature_t = self.to_signature_t()
         return '\n\n'.join((
             signature_t.to_short_str(),
-            f'{typing.cast(object, getattr(self.fs_tuple[-1], '__doc__', None))}',
+            f'{typing.cast(object, inspect.unwrap(self.fs_tuple[-1])).__doc__}',
             signature_t.to_long_str(),
         ))
 

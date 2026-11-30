@@ -7,6 +7,7 @@ import typing
 import pytest
 
 from stranded.a.cli import annotation, parameter, parser, signature
+from stranded.a.decoration import log
 
 
 @pytest.mark.asyncio
@@ -286,6 +287,17 @@ async def test_to_long_str_prints_usage_doc_and_parameters() -> None:
         'Does foo.',
         '    <a>\n        type: int\n        Sets a.\n    return: None',
     ))
+
+
+@pytest.mark.asyncio
+async def test_to_long_str_prints_the_doc_of_a_decorated_f() -> None:
+
+    @parser.T()
+    @log.T()
+    async def foo(a: int) -> None:
+        """Does foo."""
+
+    assert foo.to_long_str().split('\n\n')[1] == 'Does foo.'
 
 
 @pytest.mark.asyncio

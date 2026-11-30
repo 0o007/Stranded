@@ -7,6 +7,7 @@ import typing
 import pytest
 
 from stranded.s.cli import annotation, parameter, parser, signature
+from stranded.s.decoration import log
 
 
 def test_union_preserves_order() -> None:
@@ -276,6 +277,16 @@ def test_to_long_str_prints_usage_doc_and_parameters() -> None:
         'Does foo.',
         '    <a>\n        type: int\n        Sets a.\n    return: None',
     ))
+
+
+def test_to_long_str_prints_the_doc_of_a_decorated_f() -> None:
+
+    @parser.T()
+    @log.T()
+    def foo(a: int) -> None:
+        """Does foo."""
+
+    assert foo.to_long_str().split('\n\n')[1] == 'Does foo.'
 
 
 def test_call_parses_int() -> None:
