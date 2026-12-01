@@ -45,26 +45,43 @@ until it is connected and the connector is awaited.
 - `sender_t + stepper_t` returns a new sender with the step added at the end.
   It makes one new snoc link and shares the rest, so the original sender is
   unchanged.
-- `sender_t | coordinator_t` adds the coordinator's steps one at a time.
+- `sender_t | coordinator_t` and `sender_t | stopper_coordinator_t` add the
+  steps one at a time.
 
 ## Coordinators
 
 A coordinator, `coordinator.T[A, B]`, is a run of steps with no source yet. It
 takes an `A` and produces a `B`.
 
-- `then.T()(f)`, `upon_error.T()(f)` and `upon_stopped.T()(f)` each make a
-  coordinator of one step. `upon_error` makes an errorer for `Exception`.
+- `then.T()(f)` and `upon_error.T()(f)` each make a coordinator of one step.
+  `upon_error` makes an errorer for `Exception`.
 - A valuer takes exactly one argument, the previous step's result, and an
   errorer takes the exception it handles. A stopper takes none. This is what
-  lets mypy check each join. Mypy can't infer a type variable written inside a ParamSpec in a
-  self-type, so a coordinator generic over a ParamSpec couldn't type its
-  `__ror__`.
+  lets mypy check each join. Mypy can't infer a type variable written inside a
+  ParamSpec in a self-type, so a coordinator generic over a ParamSpec couldn't
+  type its `__ror__`.
 - The steps are stored in execution order, as a `cons.T` at the front and a
   `snoc.T` at the back. `coordinator | coordinator` appends the right
   operand's steps to the left operand's snoc. That costs the length of the
   right operand, so a chain `a | b | c`, which Python groups from the left,
   builds in linear time.
 - As in P2300, there is no `coordinator | receiver`.
+
+A stopper coordinator, `stopper_coordinator.T[B]`, is a run of stoppers that
+recover into a `B`. `upon_stopped.T()(f)` makes one. It doesn't fix the type it
+takes. In C++ every adaptor closure is a template applied when it is piped, but
+a coordinator's types are fixed when it is made, and a stopper's handler says
+nothing about the value type it lets through. So its `|` operators are generic
+at each use:
+
+- `sender.T[A] | stopper_coordinator.T[B]` is a `sender.T[A | B]`.
+- `coordinator.T[A, C] | stopper_coordinator.T[B]` is a
+  `coordinator.T[A, C | B]`.
+- `stopper_coordinator.T[B] | stopper_coordinator.T[C]` is a
+  `stopper_coordinator.T[B | C]`.
+- `stopper_coordinator.T[B] | coordinator.T[B, C]` is a `coordinator.T[B, C]`.
+  The stoppers go into the coordinator's front `cons.T`. The coordinator must
+  take exactly `B`, because `coordinator.T` is invariant in what it takes.
 
 ## Receivers
 
@@ -121,24 +138,24 @@ Awaiting a connector again runs the pipeline again.
 
 ## Stoppers
 
-The connector never swallows a `CancelledError`. With no stopper left, it
-re-raises it. A stopper runs inside an `except` block that is handling the
-`CancelledError`, so `sys.exception()` returns it and a bare `raise` re-raises
-the same object, message included. A stopper must do one of two things:
+With no stopper left, the connector re-raises the `CancelledError`. A stopper
+runs inside an `except` block that is handling the `CancelledError`, so
+`sys.exception()` returns it and a bare `raise` re-raises the same object,
+message included. A stopper either:
 
-- Re-raise. The stop goes on to the next stopper, or out of the await.
-- Recover by returning a value, which continues on the value channel. If the
-  stop came from cancelling the awaiting task, the stopper must first call
-  `Task.uncancel()` on it, as asyncio requires of any code that suppresses a
-  cancellation. Otherwise the task's `cancelling()` count stays raised, and a
-  later `TaskGroup` or `asyncio.timeout` in that task acts as if the task were
-  still being cancelled. A stop that a step raised itself left no request to
-  withdraw, and `uncancel()` then does nothing.
+- re-raises, and the stop goes on to the next stopper or out of the await; or
+- recovers by returning a value, as P2300's `upon_stopped` does. The value
+  continues on the value channel, so a stopper that returns a `B` after steps
+  that produce an `A` leaves the pipeline producing `A | B`, and the steps
+  after it must take `A | B`.
 
-In P2300 a stop request belongs to the `stop_source` of whoever made it, and
-`upon_stopped` only turns the stopped completion into a value. It doesn't
-withdraw the request. asyncio keeps the request on the task instead, as its
-cancel count, so the stopper that recovers is the one that has to withdraw it.
+Nothing calls `Task.uncancel()`. In P2300 a stop request belongs to the
+`stop_source` of whoever made it, and `upon_stopped` turns the stopped
+completion into a value without withdrawing the request. asyncio keeps the
+request on the task, as its `cancelling()` count. So when a stopper recovers
+from cancellation of the awaiting task, the count stays raised. A later
+`TaskGroup` or `asyncio.timeout` in that task then acts as if the task were
+still being cancelled.
 
 ## Running in a loop, not by nesting
 
@@ -157,8 +174,12 @@ tests run 100,000-step senders and receivers.
 
 Mypy checks every join where it is made: at `+` and `|`, and at connect, where
 the sender's `A` and the receiver's `A` must match. A valuer can change the
-type, so `sender.T[A] + valuer.T[A, B]` is a `sender.T[B]`. An errorer or a
-stopper recovers into the sender's own type, so it must return an `A`.
+type, so `sender.T[A] + valuer.T[A, B]` is a `sender.T[B]`. An errorer
+recovers into the sender's own type, so it must return an `A`. A stopper adds
+its type: `sender.T[A] + stopper.T[B]` is a `sender.T[A | B]`. On the receiver
+side, `stopper.T[B] + receiver.T[C, D]` needs `B` to fit in `C`, because a
+stopper is covariant in what it returns, so the receiver after a stopper must
+take the union.
 
 Inside senders, coordinators and receivers, steps are stored as `stepper.T`,
 whose type parameters are erased to `object`, or to `Exception` for the type an
@@ -179,8 +200,8 @@ join is checked when it is made and the stored chain forgets the types.
 - A stop is a `concurrent.futures.CancelledError`, such as the one raised by
   waiting on a cancelled future. That class is an `Exception`, but the
   connector routes it to `set_stopped` first, so no errorer catches a stop, even
-  one for `CancelledError`. A stopper runs while that error is being handled
-  and re-raises it with a bare `raise`. There is no cancel count to withdraw.
+  one for `CancelledError`. A stopper runs while that error is being handled,
+  so a bare `raise` re-raises it. There is no cancel count.
 - It has no `executor`, `loop` or `schedule`.
 
 ## Rules
@@ -201,9 +222,13 @@ join is checked when it is made and the stored chain forgets the types.
   token. A stop is only a `CancelledError`.
 - **Typed `upon_error`:** `errorer.T` matches on `a_type`, but `upon_error`
   always uses `Exception`.
-- **Unused parts:** nothing reads a sender's `State` yet, and nothing adds to
-  a coordinator's front `cons.T`, so it is always empty.
+- **`upon_error` unions:** in P2300 `upon_error`, like `upon_stopped`, can
+  return a type of its own and the result sends the union. Here an errorer must
+  return the sender's type.
+- **Unused parts:** nothing reads a sender's `State` yet.
 - **Inference at connect:** in a context that expects `object`, such as
   `print(await connector.T.of_sender_t(sender_t))`, mypy solves the sender's
   type from the context, and `sender.T` is invariant, so the call is rejected.
-  Assigning the result to a variable first works.
+  The same happens to `sender_t | stopper_coordinator_t` written inline as an
+  argument when the stopper coordinator's type is a union that contains the
+  sender's type. Assigning to a variable first works in both cases.

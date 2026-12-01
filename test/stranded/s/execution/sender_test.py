@@ -1,8 +1,9 @@
 import concurrent.futures
+import typing
 
 import pytest
 
-from stranded.s import F
+from stranded.s import F, state
 from stranded.s.execution import valuer, connector, errorer, just, receiver, sender, stopper, then
 
 
@@ -32,6 +33,10 @@ def one() -> int:
 
 def zero() -> int:
     return 0
+
+
+def stopped() -> str:
+    return 'stopped'
 
 
 def append(suffix: str) -> F[[str], str]:
@@ -115,6 +120,14 @@ def test_add_appends_an_errorer() -> None:
 def test_add_appends_a_stopper() -> None:
     sender_t = just.T()(1) + valuer.T(f=stop) + stopper.T(f=zero)
     assert connector.T.of_sender_t(sender_t)() == 0
+
+
+def test_add_of_a_stopper_of_another_type_sends_the_union() -> None:
+    stopped_sender_t = just.T()(1) + valuer.T(f=stop) + stopper.T(f=stopped)
+    value_sender_t = just.T()(1) + valuer.T(f=add_one) + stopper.T(f=stopped)
+    typing.assert_type(stopped_sender_t, sender.T[int | str, state.non_empty.T])
+    assert connector.T.of_sender_t(stopped_sender_t)() == 'stopped'
+    assert connector.T.of_sender_t(value_sender_t)() == 2
 
 
 def test_add_leaves_the_sender_unchanged() -> None:

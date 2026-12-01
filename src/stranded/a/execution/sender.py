@@ -18,10 +18,10 @@ class T[A, State: state.T = state.T]:
     @typing.overload
     def __add__[A_: Exception](self, errorer_t: errorer.T[A_, A], /) -> T[A, state.non_empty.T]: ...
     @typing.overload
-    def __add__(self, stopper_t: stopper.T[A], /) -> T[A, state.non_empty.T]: ...
+    def __add__[A_](self, stopper_t: stopper.T[A_], /) -> T[A | A_, state.non_empty.T]: ...
     def __add__[A_: Exception, B_](
         self,
-        stepper_t: valuer.T[A, object] | errorer.T[A_, A] | stopper.T[A],
+        stepper_t: valuer.T[A, object] | errorer.T[A_, A] | stopper.T[object],
         /,
     ) -> T[B_, state.non_empty.T]:
         return T(_f=self._f, _stepper_t_snoc_t=self._stepper_t_snoc_t + typing.cast(stepper.T, stepper_t))

@@ -5,7 +5,9 @@ import dataclasses
 import typing
 
 from .. import cons, snoc
-from . import valuer, errorer, sender, stepper, stopper
+from . import valuer, errorer, sender, stepper
+
+lazy from . import stopper_coordinator
 
 
 @typing.final
@@ -18,9 +20,13 @@ class T[A, B]:
         yield from self._stepper_t_cons_t
         yield from self._stepper_t_snoc_t
 
-    def __or__[B_](self, t: T[B, B_], /) -> T[A, B_]:
+    @typing.overload
+    def __or__[B_](self, t: T[B, B_], /) -> T[A, B_]: ...
+    @typing.overload
+    def __or__[B_](self, stopper_coordinator_t: stopper_coordinator.T[B_], /) -> T[A, B | B_]: ...
+    def __or__[B_, C_](self, t_or_stopper_coordinator_t: T[B, B_] | stopper_coordinator.T[B_], /) -> T[A, C_]:
         stepper_t_snoc_t = self._stepper_t_snoc_t
-        for stepper_t in t:
+        for stepper_t in t_or_stopper_coordinator_t:
             stepper_t_snoc_t += stepper_t
         return T(_stepper_t_cons_t=self._stepper_t_cons_t, _stepper_t_snoc_t=stepper_t_snoc_t)
 
@@ -33,10 +39,6 @@ class T[A, B]:
     @staticmethod
     def of_valuer_t[A_, B_](valuer_t: valuer.T[A_, B_], /) -> T[A_, B_]:
         return T(_stepper_t_cons_t=cons.T.of(), _stepper_t_snoc_t=snoc.T.of_last(typing.cast(stepper.T, valuer_t)))
-
-    @staticmethod
-    def of_stopper_t[A_](stopper_t: stopper.T[A_], /) -> T[A_, A_]:
-        return T(_stepper_t_cons_t=cons.T.of(), _stepper_t_snoc_t=snoc.T.of_last(typing.cast(stepper.T, stopper_t)))
 
     @staticmethod
     def of_errorer_t[A_: Exception, B_](errorer_t: errorer.T[A_, B_], /) -> T[B_, B_]:

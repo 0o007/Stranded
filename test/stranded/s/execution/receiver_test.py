@@ -1,5 +1,6 @@
 import concurrent.futures
 import sys
+import typing
 
 import pytest
 
@@ -40,6 +41,10 @@ def zero() -> int:
 
 def describe() -> str:
     return str(sys.exception())
+
+
+def show(int_or_str: int | str) -> str:
+    return repr(int_or_str)
 
 
 def reraise() -> int:
@@ -236,6 +241,13 @@ def test_stopper_runs_while_the_cancelled_error_is_handled() -> None:
         valuer.T(f=to_str) + (stopper.T(f=describe) + receiver.T[str, str].of())
     )
     assert (just.T()(1) | receiver_t)() == 'stopped at 1'
+
+
+def test_stopper_of_another_type_needs_a_receiver_of_the_union() -> None:
+    receiver_t = stopper.T(f=describe) + (valuer.T(f=show) + receiver.T[str, str].of())
+    typing.assert_type(receiver_t, receiver.T[int | str, str])
+    assert (just.T()(1) | (valuer.T(f=stop) + receiver_t))() == "''"
+    assert (just.T()(1) | (valuer.T(f=add_one) + receiver_t))() == '2'
 
 
 def test_stopper_does_not_catch_an_exception() -> None:

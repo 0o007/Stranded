@@ -1,10 +1,20 @@
 import concurrent.futures
 import sys
+import typing
 
 import pytest
 
 from stranded.s import F
-from stranded.s.execution import connector, just, then, upon_error, upon_stopped
+from stranded.s.execution import (
+    connector,
+    coordinator,
+    just,
+    sender,
+    stopper_coordinator,
+    then,
+    upon_error,
+    upon_stopped,
+)
 
 
 def add_one(i: int) -> int:
@@ -51,6 +61,10 @@ def reraise() -> int:
     raise
 
 
+def show(int_or_str: int | str) -> str:
+    return repr(int_or_str)
+
+
 def stop_with_message(i: int) -> int:
     raise concurrent.futures.CancelledError(f'stopped at {i}')
 
@@ -90,6 +104,41 @@ def test_handler_re_raises_the_cancelled_error() -> None:
     sender_t = just.T()(1) | then.T()(stop_with_message) | upon_stopped.T()(reraise)
     with pytest.raises(concurrent.futures.CancelledError, match='stopped at 1'):
         connector.T.of_sender_t(sender_t)()
+
+
+def test_sends_the_union_of_the_value_and_the_handlers_result() -> None:
+    stopped_sender_t = just.T()(1) | then.T()(stop_with_message) | upon_stopped.T()(describe)
+    value_sender_t = just.T()(1) | then.T()(add_one) | upon_stopped.T()(describe)
+    typing.assert_type(stopped_sender_t, sender.T[int | str])
+    assert connector.T.of_sender_t(stopped_sender_t)() == 'stopped at 1'
+    assert connector.T.of_sender_t(value_sender_t)() == 2
+
+
+def test_the_next_step_takes_the_union() -> None:
+    stopped_sender_t = just.T()(1) | then.T()(stop_with_message) | upon_stopped.T()(describe) | then.T()(show)
+    value_sender_t = just.T()(1) | then.T()(add_one) | upon_stopped.T()(describe) | then.T()(show)
+    assert connector.T.of_sender_t(stopped_sender_t)() == "'stopped at 1'"
+    assert connector.T.of_sender_t(value_sender_t)() == '2'
+
+
+def test_handlers_compose_into_the_union_of_their_results() -> None:
+    stopper_coordinator_t = upon_stopped.T()(reraise) | upon_stopped.T()(describe)
+    typing.assert_type(stopper_coordinator_t, stopper_coordinator.T[int | str])
+    sender_t = just.T()(1) | then.T()(stop_with_message) | stopper_coordinator_t
+    assert connector.T.of_sender_t(sender_t)() == 'stopped at 1'
+
+
+def test_a_coordinator_after_a_handler_takes_the_handlers_type() -> None:
+    coordinator_t = upon_stopped.T()(zero) | then.T()(to_str)
+    typing.assert_type(coordinator_t, coordinator.T[int, str])
+    assert connector.T.of_sender_t(just.T()(1) | then.T()(stop) | coordinator_t)() == '<0>'
+    assert connector.T.of_sender_t(just.T()(1) | coordinator_t)() == '<1>'
+
+
+def test_a_handler_after_a_coordinator_adds_its_type() -> None:
+    coordinator_t = then.T()(stop_with_message) | upon_stopped.T()(describe)
+    typing.assert_type(coordinator_t, coordinator.T[int, int | str])
+    assert connector.T.of_sender_t(just.T()(1) | coordinator_t)() == 'stopped at 1'
 
 
 def test_a_later_handler_catches_a_re_raised_stop() -> None:

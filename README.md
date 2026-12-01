@@ -147,9 +147,11 @@ A sender does nothing until `connector.T.of_sender_t(sender_t)` connects it,
 and the result is awaited in `stranded.a` or called in `stranded.s`. `just`
 starts a pipeline, `then` adds a step, and `upon_error` and `upon_stopped`
 recover from an exception or a cancellation. An `upon_stopped` handler takes no
-arguments and runs while the `CancelledError` is being handled. A bare `raise`
-passes the stop on. A handler that recovers from a cancelled task must call
-`Task.uncancel()` first.
+arguments and runs while the `CancelledError` is being handled, so a bare
+`raise` passes the stop on. If it returns instead, its value continues the
+pipeline, and the steps after it must accept the union of that type and the
+value type before it. As in C++, recovering doesn't withdraw a task's cancel
+request.
 
 ```python
 import asyncio
