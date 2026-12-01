@@ -1,4 +1,6 @@
 import asyncio
+import sys
+import typing
 
 import pytest
 
@@ -26,24 +28,28 @@ async def recover(exception: Exception) -> int:
     return -1
 
 
-async def zero(cancelled_error: asyncio.CancelledError) -> int:
+async def zero() -> int:
     return 0
 
 
-async def ten(cancelled_error: asyncio.CancelledError) -> int:
+async def ten() -> int:
     return 10
 
 
-async def stop_again(cancelled_error: asyncio.CancelledError) -> int:
+async def stop_again() -> int:
     raise asyncio.CancelledError
 
 
-async def fail_to_recover(cancelled_error: asyncio.CancelledError) -> int:
+async def fail_to_recover() -> int:
     raise KeyError
 
 
-async def describe(cancelled_error: asyncio.CancelledError) -> str:
-    return str(cancelled_error)
+async def describe() -> str:
+    return str(sys.exception())
+
+
+async def reraise() -> int:
+    raise
 
 
 async def stop_with_message(i: int) -> int:
@@ -66,6 +72,22 @@ def wait(event: asyncio.Event) -> F[[int], int]:
     return f
 
 
+def current_task() -> asyncio.Task[object]:
+    task = typing.cast(asyncio.Task[object] | None, asyncio.current_task())
+    assert task is not None
+    return task
+
+
+async def uncancel_and_return_zero() -> int:
+    current_task().uncancel()
+    return 0
+
+
+async def await_and_count_cancels[A](connector_t: connector.T[A]) -> tuple[A, int]:
+    a = await connector_t
+    return a, current_task().cancelling()
+
+
 @pytest.mark.asyncio
 async def test_value_passes_through_when_nothing_stops() -> None:
     sender_t = just.T()(1) | then.T()(add_one) | upon_stopped.T()(zero) | then.T()(to_str)
@@ -79,8 +101,24 @@ async def test_recovers_from_an_upstream_stop() -> None:
 
 
 @pytest.mark.asyncio
-async def test_handler_receives_the_cancelled_error() -> None:
+async def test_handler_runs_while_the_cancelled_error_is_handled() -> None:
     sender_t = just.T()(1) | then.T()(stop_with_message) | then.T()(to_str) | upon_stopped.T()(describe)
+    assert await connector.T.of_sender_t(sender_t) == 'stopped at 1'
+
+
+@pytest.mark.asyncio
+async def test_handler_re_raises_the_cancelled_error() -> None:
+    sender_t = just.T()(1) | then.T()(stop_with_message) | upon_stopped.T()(reraise)
+    with pytest.raises(asyncio.CancelledError, match='stopped at 1'):
+        await connector.T.of_sender_t(sender_t)
+
+
+@pytest.mark.asyncio
+async def test_a_later_handler_catches_a_re_raised_stop() -> None:
+    sender_t = (
+        just.T()(1) | then.T()(stop_with_message) | upon_stopped.T()(reraise) | then.T()(to_str)
+        | upon_stopped.T()(describe)
+    )
     assert await connector.T.of_sender_t(sender_t) == 'stopped at 1'
 
 
@@ -155,23 +193,27 @@ async def test_stop_passes_upon_error_and_exception_passes_upon_stopped(upon_err
 
 
 @pytest.mark.asyncio
-async def test_recovers_when_the_awaiting_task_is_cancelled() -> None:
+async def test_recovers_when_the_awaiting_task_is_cancelled_and_the_handler_uncancels() -> None:
     event = asyncio.Event()
-    sender_t = just.T()(1) | then.T()(wait(event)) | upon_stopped.T()(zero) | then.T()(to_str)
-    task = asyncio.ensure_future(connector.T.of_sender_t(sender_t))
+    sender_t = (
+        just.T()(1) | then.T()(wait(event)) | upon_stopped.T()(uncancel_and_return_zero) | then.T()(to_str)
+    )
+    task = asyncio.create_task(await_and_count_cancels(connector.T.of_sender_t(sender_t)))
     await asyncio.sleep(0)
     task.cancel()
-    assert await task == '<0>'
+    assert await task == ('<0>', 0)
 
 
 @pytest.mark.asyncio
-async def test_handler_receives_the_message_the_awaiting_task_was_cancelled_with() -> None:
+async def test_handler_that_re_raises_leaves_the_awaiting_task_cancelled() -> None:
     event = asyncio.Event()
-    sender_t = just.T()(1) | then.T()(wait(event)) | then.T()(to_str) | upon_stopped.T()(describe)
+    sender_t = just.T()(1) | then.T()(wait(event)) | upon_stopped.T()(reraise)
     task = asyncio.ensure_future(connector.T.of_sender_t(sender_t))
     await asyncio.sleep(0)
     task.cancel('cancelled by the test')
-    assert await task == 'cancelled by the test'
+    with pytest.raises(asyncio.CancelledError, match='cancelled by the test'):
+        await task
+    assert task.cancelled()
 
 
 @pytest.mark.asyncio

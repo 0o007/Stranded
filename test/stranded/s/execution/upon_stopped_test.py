@@ -1,4 +1,5 @@
 import concurrent.futures
+import sys
 
 import pytest
 
@@ -26,24 +27,28 @@ def recover(exception: Exception) -> int:
     return -1
 
 
-def zero(cancelled_error: concurrent.futures.CancelledError) -> int:
+def zero() -> int:
     return 0
 
 
-def ten(cancelled_error: concurrent.futures.CancelledError) -> int:
+def ten() -> int:
     return 10
 
 
-def stop_again(cancelled_error: concurrent.futures.CancelledError) -> int:
+def stop_again() -> int:
     raise concurrent.futures.CancelledError
 
 
-def fail_to_recover(cancelled_error: concurrent.futures.CancelledError) -> int:
+def fail_to_recover() -> int:
     raise KeyError
 
 
-def describe(cancelled_error: concurrent.futures.CancelledError) -> str:
-    return str(cancelled_error)
+def describe() -> str:
+    return str(sys.exception())
+
+
+def reraise() -> int:
+    raise
 
 
 def stop_with_message(i: int) -> int:
@@ -76,8 +81,22 @@ def test_recovers_from_an_upstream_stop() -> None:
     assert connector.T.of_sender_t(sender_t)() == '<0>'
 
 
-def test_handler_receives_the_cancelled_error() -> None:
+def test_handler_runs_while_the_cancelled_error_is_handled() -> None:
     sender_t = just.T()(1) | then.T()(stop_with_message) | then.T()(to_str) | upon_stopped.T()(describe)
+    assert connector.T.of_sender_t(sender_t)() == 'stopped at 1'
+
+
+def test_handler_re_raises_the_cancelled_error() -> None:
+    sender_t = just.T()(1) | then.T()(stop_with_message) | upon_stopped.T()(reraise)
+    with pytest.raises(concurrent.futures.CancelledError, match='stopped at 1'):
+        connector.T.of_sender_t(sender_t)()
+
+
+def test_a_later_handler_catches_a_re_raised_stop() -> None:
+    sender_t = (
+        just.T()(1) | then.T()(stop_with_message) | upon_stopped.T()(reraise) | then.T()(to_str)
+        | upon_stopped.T()(describe)
+    )
     assert connector.T.of_sender_t(sender_t)() == 'stopped at 1'
 
 

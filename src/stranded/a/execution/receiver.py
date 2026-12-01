@@ -13,6 +13,19 @@ lazy from . import connector
 
 @typing.final
 @dataclasses.dataclass(frozen=True, kw_only=True, slots=True)
+class _AReceiverStoppedF:
+    cancelled_error: asyncio.CancelledError
+    f: F[[], object]
+
+    async def __call__(self) -> object:
+        try:
+            raise self.cancelled_error
+        except asyncio.CancelledError:
+            return await self.f()
+
+
+@typing.final
+@dataclasses.dataclass(frozen=True, kw_only=True, slots=True)
 class T[A, B]:
     _valuer_t_t_tuple_or_none: tuple[valuer.T[A, object], T[object, B]] | None
     _errorer_t_t_tuple_or_none: tuple[errorer.T[Exception, object], T[object, B]] | None
@@ -62,7 +75,7 @@ class T[A, B]:
         if self._stopper_t_t_tuple_or_none is None:
             return None
         stopper_t, t = self._stopper_t_t_tuple_or_none
-        return functools.partial(stopper_t.f, cancelled_error), t
+        return _AReceiverStoppedF(cancelled_error=cancelled_error, f=stopper_t.f), t
 
     def set_value(self, a: A, /) -> tuple[F[[], object], T[object, B]] | None:
         if self._valuer_t_t_tuple_or_none is None:

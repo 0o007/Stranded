@@ -30,7 +30,7 @@ def one() -> int:
     return 1
 
 
-def zero(cancelled_error: concurrent.futures.CancelledError) -> int:
+def zero() -> int:
     return 0
 
 

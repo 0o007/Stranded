@@ -1,4 +1,5 @@
 import concurrent.futures
+import sys
 
 import pytest
 
@@ -33,12 +34,16 @@ def recover_key_error(key_error: KeyError) -> int:
     return -2
 
 
-def zero(cancelled_error: concurrent.futures.CancelledError) -> int:
+def zero() -> int:
     return 0
 
 
-def describe(cancelled_error: concurrent.futures.CancelledError) -> str:
-    return str(cancelled_error)
+def describe() -> str:
+    return str(sys.exception())
+
+
+def reraise() -> int:
+    raise
 
 
 class Abort(BaseException):
@@ -83,12 +88,21 @@ def test_set_stopped_returns_the_stopper_stepper_and_the_receiver_after_it() -> 
     assert receiver_t is tail_receiver_t
 
 
-def test_set_stopped_passes_the_cancelled_error_to_the_stopper_stepper() -> None:
+def test_set_stopped_runs_the_stopper_stepper_while_the_cancelled_error_is_handled() -> None:
     f_receiver_t_tuple = (stopper.T(f=describe) + receiver.T[str, str].of()).set_stopped(
         concurrent.futures.CancelledError('stopped')
     )
     assert f_receiver_t_tuple is not None
     assert f_receiver_t_tuple[0]() == 'stopped'
+
+
+def test_set_stopped_lets_the_stopper_stepper_re_raise_the_cancelled_error() -> None:
+    cancelled_error = concurrent.futures.CancelledError()
+    f_receiver_t_tuple = (stopper.T(f=reraise) + receiver.T[int, int].of()).set_stopped(cancelled_error)
+    assert f_receiver_t_tuple is not None
+    with pytest.raises(concurrent.futures.CancelledError) as exception_info:
+        f_receiver_t_tuple[0]()
+    assert exception_info.value is cancelled_error
 
 
 def test_each_channel_skips_the_other_channels_steppers() -> None:
@@ -214,7 +228,7 @@ def test_stopper_recovers_from_an_earlier_stepper() -> None:
     assert (just.T()(1) | receiver_t)() == '<0>'
 
 
-def test_stopper_receives_the_cancelled_error() -> None:
+def test_stopper_runs_while_the_cancelled_error_is_handled() -> None:
     def stop_with_message(i: int) -> int:
         raise concurrent.futures.CancelledError(f'stopped at {i}')
 

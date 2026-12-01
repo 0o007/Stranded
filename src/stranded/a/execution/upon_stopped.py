@@ -1,6 +1,5 @@
 __all__ = ['T']
 
-import asyncio
 import dataclasses
 import typing
 
@@ -11,5 +10,5 @@ from . import coordinator, stopper
 @typing.final
 @dataclasses.dataclass(frozen=True, kw_only=True, slots=True)
 class T:
-    def __call__[A](self, f: F[[asyncio.CancelledError], A], /) -> coordinator.T[A, A]:
+    def __call__[A](self, f: F[[], A], /) -> coordinator.T[A, A]:
         return coordinator.T.of_stopper_t(stopper.T(f=f))

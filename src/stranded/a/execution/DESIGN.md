@@ -28,7 +28,8 @@ completion channel:
 - `valuer.T[A, B]` holds `f: F[[A], B]` and handles a value.
 - `errorer.T[A, B]` holds `a_type: type[A]` and `f: F[[A], B]`, where `A` is an
   `Exception`, and handles an exception of that type.
-- `stopper.T[A]` holds `f: F[[asyncio.CancelledError], A]` and handles a stop.
+- `stopper.T[A]` holds `f: F[[], A]` and handles a stop. As in P2300's
+  `upon_stopped`, `f` takes no arguments. See [Stoppers](#stoppers).
 
 A stepper, `stepper.T`, is any of the three.
 
@@ -53,9 +54,9 @@ takes an `A` and produces a `B`.
 
 - `then.T()(f)`, `upon_error.T()(f)` and `upon_stopped.T()(f)` each make a
   coordinator of one step. `upon_error` makes an errorer for `Exception`.
-- Each step takes exactly one argument: the previous step's result, or the
-  exception or `CancelledError` it handles. This is what lets mypy check each
-  join. Mypy can't infer a type variable written inside a ParamSpec in a
+- A valuer takes exactly one argument, the previous step's result, and an
+  errorer takes the exception it handles. A stopper takes none. This is what
+  lets mypy check each join. Mypy can't infer a type variable written inside a ParamSpec in a
   self-type, so a coordinator generic over a ParamSpec couldn't type its
   `__ror__`.
 - The steps are stored in execution order, as a `cons.T` at the front and a
@@ -78,9 +79,10 @@ channel, the next step on that channel and the receiver after that step.
   each link already points past the steps of the other channels, and the
   original receiver is unchanged.
 - `set_value(a)` returns the next valuer's `f`, with `a` bound, and the receiver
-  after it. `set_stopped(cancelled_error)` does the same with the next stopper.
-  `set_error(exception)` walks to the first errorer whose `a_type` matches the
-  exception. Each returns `None` when its channel has no step left.
+  after it. `set_error(exception)` walks to the first errorer whose `a_type`
+  matches the exception. `set_stopped(cancelled_error)` returns the next
+  stopper's `f`, wrapped to run while `cancelled_error` is being handled. Each
+  returns `None` when its channel has no step left.
 - A completion function never calls the next step. It returns it, and the
   connector runs it. See [Running in a loop](#running-in-a-loop-not-by-nesting).
 
@@ -111,13 +113,32 @@ goes to the handlers after it. A `BaseException` that is neither an `Exception`
 nor a `CancelledError` propagates at once and reaches no step.
 
 Cancelling the awaiting task raises `CancelledError` in the current step, so it
-is a stop like any other. A later stopper can recover from it, and the task then
-goes on. If nothing recovers, the `CancelledError` propagates and the task is
-cancelled.
+is a stop like any other.
 
 A P2300 operation state can be started only once. Senders, coordinators,
 receivers and connectors here are all immutable, so each can be reused.
 Awaiting a connector again runs the pipeline again.
+
+## Stoppers
+
+The connector never swallows a `CancelledError`. With no stopper left, it
+re-raises it. A stopper runs inside an `except` block that is handling the
+`CancelledError`, so `sys.exception()` returns it and a bare `raise` re-raises
+the same object, message included. A stopper must do one of two things:
+
+- Re-raise. The stop goes on to the next stopper, or out of the await.
+- Recover by returning a value, which continues on the value channel. If the
+  stop came from cancelling the awaiting task, the stopper must first call
+  `Task.uncancel()` on it, as asyncio requires of any code that suppresses a
+  cancellation. Otherwise the task's `cancelling()` count stays raised, and a
+  later `TaskGroup` or `asyncio.timeout` in that task acts as if the task were
+  still being cancelled. A stop that a step raised itself left no request to
+  withdraw, and `uncancel()` then does nothing.
+
+In P2300 a stop request belongs to the `stop_source` of whoever made it, and
+`upon_stopped` only turns the stopped completion into a value. It doesn't
+withdraw the request. asyncio keeps the request on the task instead, as its
+cancel count, so the stopper that recovers is the one that has to withdraw it.
 
 ## Running in a loop, not by nesting
 
@@ -158,7 +179,8 @@ join is checked when it is made and the stored chain forgets the types.
 - A stop is a `concurrent.futures.CancelledError`, such as the one raised by
   waiting on a cancelled future. That class is an `Exception`, but the
   connector routes it to `set_stopped` first, so no errorer catches a stop, even
-  one for `CancelledError`.
+  one for `CancelledError`. A stopper runs while that error is being handled
+  and re-raises it with a bare `raise`. There is no cancel count to withdraw.
 - It has no `executor`, `loop` or `schedule`.
 
 ## Rules
@@ -177,8 +199,6 @@ join is checked when it is made and the stored chain forgets the types.
   connector's loop is the place to switch between steps.
 - **Environment and stop tokens:** there is no receiver environment and no stop
   token. A stop is only a `CancelledError`.
-- **Recovering from task cancellation:** when a stopper recovers from the
-  awaiting task's cancellation, the connector does not call `Task.uncancel()`.
 - **Typed `upon_error`:** `errorer.T` matches on `a_type`, but `upon_error`
   always uses `Exception`.
 - **Unused parts:** nothing reads a sender's `State` yet, and nothing adds to

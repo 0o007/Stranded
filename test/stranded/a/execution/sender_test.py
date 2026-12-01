@@ -30,7 +30,7 @@ async def one() -> int:
     return 1
 
 
-async def zero(cancelled_error: asyncio.CancelledError) -> int:
+async def zero() -> int:
     return 0
 
 
