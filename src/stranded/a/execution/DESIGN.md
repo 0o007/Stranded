@@ -1,137 +1,189 @@
 # Design: `stranded.a.execution`
 
 We follow the model of C++26 `std::execution` (P2300), with the differences
-below.
+below. `stranded.s.execution` has the same design for plain functions. See
+[The sync package](#the-sync-package).
 
 ## Terminology
 
 | Here | std::execution |
 |---|---|
 | `sender.T[A]` | sender |
-| `coordinator.T[B, C]` | sender adaptor closure object |
-| `receiver.T[A]` | receiver |
-| `connector.of_f(...)` | `connect` |
-| `connector.T` | operation state |
-| `connector.T.start()` | `start` |
-| `env.created.T` | environment (`get_env`) |
-| `await sender_t` | `co_await` on a sender, or `sync_wait` |
+| `coordinator.T[A, B]` | sender adaptor closure object |
+| `receiver.T[A, B]` | receiver |
+| `sender_t \| receiver_t` | `connect` |
+| `connector.T[A]` | operation state |
+| `await connector_t` | `start`, then wait for completion, as `sync_wait` does |
+| `set_value`, `set_error`, `set_stopped` | the completion functions of the same names |
+| `just.T()(a)` | `just(a)` |
+| `then.T()(f)`, `upon_error.T()(f)`, `upon_stopped.T()(f)` | `then(f)`, `upon_error(f)`, `upon_stopped(f)` |
 
 We keep P2300's names except for "coordinator", which replaces "sender adaptor
 closure object".
 
-Each package `fooer/` holds `fooer.creating.T`, which makes fooers, and
-`fooer.created.T`, the fooer it makes. A fooer is a thing that does foo: a
-sender sends, a receiver receives, a connector connects.
+Each module exports one name, `T`. A fooer does foo: a sender sends, a receiver
+receives, a connector connects. A step comes in three kinds, one for each
+completion channel:
+
+- `valuer.T[A, B]` holds `f: F[[A], B]` and handles a value.
+- `errorer.T[A, B]` holds `a_type: type[A]` and `f: F[[A], B]`, where `A` is an
+  `Exception`, and handles an exception of that type.
+- `stopper.T[A]` holds `f: F[[asyncio.CancelledError], A]` and handles a stop.
+
+A stepper, `stepper.T`, is any of the three.
 
 ## Senders
 
-A sender, `sender.T[A]`, is a pipeline that will produce an `A`. Nothing
-runs until it is awaited or connected and started.
+A sender, `sender.T[A]`, is a pipeline that will produce an `A`. Nothing runs
+until it is connected and the connector is awaited.
 
-- It is a linked list built outside-in, as in P2300: the outermost link holds
-  the last step, and the first step, `F[[], object]`, is at the innermost end.
-  ```python
-  f_or_t_f_tuple: F[[], A] | tuple[T[object], F[[object], A]]
-  ```
-- `just(a)` makes a one-step sender.
-- `sender | coordinator` gives a sender with the coordinator's steps added at
-  the end. Adding a step makes one new link and copies nothing.
-- Awaiting a sender returns its final value. Await connects the sender to a
-  receiver that completes an `asyncio.Future`, starts the operation state, and
-  awaits the future. A step's exception is raised from the `await`, and a stop
-  raises `CancelledError`.
+- It holds its source, a nullary `F[[], object]`, and its steps in execution
+  order in a `snoc.T`, a persistent list that grows at the back.
+- `just.T()(a)` makes a sender whose source returns `a`. `sender.T.of_f(f)`
+  makes one from any nullary `f`.
+- `sender_t + stepper_t` returns a new sender with the step added at the end.
+  It makes one new snoc link and shares the rest, so the original sender is
+  unchanged.
+- `sender_t | coordinator_t` adds the coordinator's steps one at a time.
 
 ## Coordinators
 
-A coordinator, `coordinator.T[B, C]`, is a run of steps with no source
-yet, such as `then(f)`. It takes a `B` and produces a `C`.
+A coordinator, `coordinator.T[A, B]`, is a run of steps with no source yet. It
+takes an `A` and produces a `B`.
 
-- Each step takes exactly one argument, the previous step's result. This is
-  what lets mypy check each join. Mypy can't infer a type variable written
-  inside a ParamSpec in a self-type, so a coordinator generic over a ParamSpec
-  can't type its `__ror__`.
-- `coordinator | coordinator` gives a coordinator, and `sender | coordinator`
-  gives a sender. As in P2300, there is no `coordinator | receiver`.
-- The steps are stored flat, in execution order, in `middle_fs`.
-
-## Connect
-
-`connector.of_f(sender_t=..., receiver_t=...)`
-is `connect`. As in P2300, it turns the outside-in sender into an inside-out
-receiver chain: it walks the sender from its last step to its first and adds
-each step to the front of the receiver. It returns the operation state, which
-holds the first step and the receiver chain.
+- `then.T()(f)`, `upon_error.T()(f)` and `upon_stopped.T()(f)` each make a
+  coordinator of one step. `upon_error` makes an errorer for `Exception`.
+- Each step takes exactly one argument: the previous step's result, or the
+  exception or `CancelledError` it handles. This is what lets mypy check each
+  join. Mypy can't infer a type variable written inside a ParamSpec in a
+  self-type, so a coordinator generic over a ParamSpec couldn't type its
+  `__ror__`.
+- The steps are stored in execution order, as a `cons.T` at the front and a
+  `snoc.T` at the back. `coordinator | coordinator` appends the right
+  operand's steps to the left operand's snoc. That costs the length of the
+  right operand, so a chain `a | b | c`, which Python groups from the left,
+  builds in linear time.
+- As in P2300, there is no `coordinator | receiver`.
 
 ## Receivers
 
-A receiver, `receiver.T[A]`, is what a sender completes into. It is a
-linked list nested inside-out, in execution order: the outermost link holds the
-first step, and the consumer's `asyncio.Future` is at the innermost end.
+A receiver, `receiver.T[A, B]`, receives an `A` and completes with a `B`. It is
+a linked list nested inside-out, in execution order. Each link holds, for each
+channel, the next step on that channel and the receiver after that step.
 
-```python
-future_or_f_t_tuple: asyncio.Future[A] | tuple[F[[A], object], T[object]]
-```
+- `receiver.T[A, A].of()` is the empty receiver. It holds no steps, so it
+  completes with what it receives.
+- `stepper_t + receiver_t` returns a new receiver with the step in front. It
+  replaces only the slot for the step's own channel and keeps the other two. So
+  each link already points past the steps of the other channels, and the
+  original receiver is unchanged.
+- `set_value(a)` returns the next valuer's `f`, with `a` bound, and the receiver
+  after it. `set_stopped(cancelled_error)` does the same with the next stopper.
+  `set_error(exception)` walks to the first errorer whose `a_type` matches the
+  exception. Each returns `None` when its channel has no step left.
+- A completion function never calls the next step. It returns it, and the
+  connector runs it. See [Running in a loop](#running-in-a-loop-not-by-nesting).
 
-- `set_value(a)` runs the steps, then sets the future's result.
-- `set_error(exception)` sets the future's exception, and `set_stopped()`
-  cancels it. If a step raises, `set_value` calls `set_error`, or
-  `set_stopped` for `CancelledError`. Errors and stops reach the future
-  unchanged, as P2300 adaptors forward them.
-- `set_error` and `set_stopped` are plain methods, like P2300's completion
-  functions. `set_value` is `async` because it awaits the steps.
-- `get_env()` returns the receiver's environment. It is empty for now.
-- Receivers are made by consumers, through `receiver.creating`, with only a
-  future. Steps are added only by `connect`.
+## Connect
 
-## Operation states
+`sender_t | receiver_t` is `connect`, and `connector.T.of_sender_t(sender_t)`
+connects to the empty receiver. Connect walks the sender's steps from last to
+first and adds each to the front of the receiver, turning the outside-in sender
+into an inside-out receiver chain. It returns a connector that holds the
+sender's source and the chain.
 
-The operation state, `connector.T`, has `start()`. It awaits the first
-step and completes the receiver with `set_value`, `set_error` or
-`set_stopped`. `start()` never raises.
+## Connectors
 
-`start()` returns once the whole pipeline has run. A P2300 operation state can
-be started only once. Ours can be started again.
+A connector, `connector.T[A]`, is the operation state. Awaiting it runs the
+pipeline in the awaiting task:
+
+1. It awaits the current step, starting with the sender's source.
+2. On a value, it calls `set_value`. On an `asyncio.CancelledError`, it calls
+   `set_stopped`. On any other `Exception`, it calls `set_error`.
+3. If that returns a step and a receiver, they become current and it goes back
+   to 1. If it returns `None`, the await returns the value, or re-raises the
+   exception or the `CancelledError`.
+
+So an exception skips every step until the first matching errorer after it, and
+a stop skips every step until the first stopper after it. A handler's result
+continues on the value channel, and an exception or stop raised by a handler
+goes to the handlers after it. A `BaseException` that is neither an `Exception`
+nor a `CancelledError` propagates at once and reaches no step.
+
+Cancelling the awaiting task raises `CancelledError` in the current step, so it
+is a stop like any other. A later stopper can recover from it, and the task then
+goes on. If nothing recovers, the `CancelledError` propagates and the task is
+cancelled.
+
+A P2300 operation state can be started only once. Senders, coordinators,
+receivers and connectors here are all immutable, so each can be reused.
+Awaiting a connector again runs the pipeline again.
 
 ## Running in a loop, not by nesting
 
 In P2300 each receiver calls the next one's `set_value`, so calls nest one level
 per step. In C++ the depth is fixed by the source code, and the calls usually
 inline away. In Python there is no inlining, pipelines can be built at runtime
-with any length, and nesting awaits added about two frames per step: a chain of
-1000 steps raised `RecursionError`.
+with any length, and nesting awaits would add about two frames per step. An
+earlier design that nested raised `RecursionError` on a chain of 1000 steps.
 
-So nothing here recurses. `connect` walks the sender in a loop, and
-`set_value` walks the receiver chain in a loop. The tests run 100,000-step
-pipelines.
-
-The rest of a receiver chain is still a value, so `continues_on` can hand it to
-another event loop. See [Open](#open).
+So nothing here recurses. Connect walks the sender in a loop. A completion
+function returns the next step instead of calling it, and the connector runs
+the steps in a loop. `set_error` passes non-matching errorers in a loop. The
+tests run 100,000-step senders and receivers.
 
 ## Types
 
-Mypy checks every join where it is made: at `|`, and at `connect`, where the
-sender's and receiver's `A` must match. Inside senders, coordinators and
-receivers, the steps between the ends are stored as `F[[object], object]`.
-The casts that erase their types sit at those joins. Python can't type a chain
-whose type changes at every link, so each join is checked when it is made and
-the stored chain forgets the types.
+Mypy checks every join where it is made: at `+` and `|`, and at connect, where
+the sender's `A` and the receiver's `A` must match. A valuer can change the
+type, so `sender.T[A] + valuer.T[A, B]` is a `sender.T[B]`. An errorer or a
+stopper recovers into the sender's own type, so it must return an `A`.
+
+Inside senders, coordinators and receivers, steps are stored as `stepper.T`,
+whose type parameters are erased to `object`, or to `Exception` for the type an
+errorer handles. The casts that erase their types sit at
+the joins. Python can't type a chain whose type changes at every link, so each
+join is checked when it is made and the stored chain forgets the types.
+
+`sender.T` and `cons.T` and `snoc.T` carry a `State` parameter,
+`state.empty.T` or `state.non_empty.T`. The lists use it to allow `head`,
+`tail`, `init` and `last` only on a non-empty list.
+
+## The sync package
+
+`stranded.s.execution` has the same modules and types for plain functions.
+
+- A connector is called, `connector_t()`, instead of awaited. Its steps run in
+  the calling thread.
+- A stop is a `concurrent.futures.CancelledError`, such as the one raised by
+  waiting on a cancelled future. That class is an `Exception`, but the
+  connector routes it to `set_stopped` first, so no errorer catches a stop, even
+  one for `CancelledError`.
+- It has no `executor`, `loop` or `schedule`.
 
 ## Rules
 
 - Rely on mypy. Don't validate operand types at runtime. A `match` on type is
-  used only to choose between operands that are both valid.
-- Dataclasses are `@typing.final`.
+  used only to choose between operands that are both valid, as
+  `receiver.T.__radd__` does to pick a step's channel.
+- Dataclasses are `@typing.final`, frozen and slotted.
 
 ## Open
 
-- **`continues_on`:** hand the rest of the receiver chain to another event
-  loop. The future then has to be completed through `call_soon_threadsafe`.
-- **Adaptors that aren't one step:** `upon_error`, `when_all` and `schedule`
-  don't map one value to the next, so they don't fit a sender made of single
-  steps. They need sender links of other kinds, and each kind connects in its
-  own way.
-- **Environment:** `env.created.T` is empty. Stop tokens and schedulers would
-  go here.
-- **Coordinator joins:** `coordinator | coordinator` copies both step tuples,
-  so building a coordinator one `|` at a time is quadratic. We intend to
-  replace this with a structure that joins in constant time.
+- **Adaptors that aren't steps:** `when_all.T` runs nullary functions and
+  `schedule.T` binds one to an executor such as `loop.T`. Neither is a sender
+  or coordinator yet.
+- **`continues_on`:** hand the rest of the pipeline to another executor. The
+  connector's loop is the place to switch between steps.
+- **Environment and stop tokens:** there is no receiver environment and no stop
+  token. A stop is only a `CancelledError`.
+- **Recovering from task cancellation:** when a stopper recovers from the
+  awaiting task's cancellation, the connector does not call `Task.uncancel()`.
+- **Typed `upon_error`:** `errorer.T` matches on `a_type`, but `upon_error`
+  always uses `Exception`.
+- **Unused parts:** nothing reads a sender's `State` yet, and nothing adds to
+  a coordinator's front `cons.T`, so it is always empty.
+- **Inference at connect:** in a context that expects `object`, such as
+  `print(await connector.T.of_sender_t(sender_t))`, mypy solves the sender's
+  type from the context, and `sender.T` is invariant, so the call is rejected.
+  Assigning the result to a variable first works.
