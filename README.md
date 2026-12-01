@@ -20,7 +20,7 @@ Python 3.15 or newer is required. There are no runtime dependencies.
 Each public class is a frozen dataclass named `T`, so you import its module and
 configure it with keyword arguments. Choose `stranded.a` or `stranded.s` by the
 kind of function you are wrapping. Both packages have the same modules with the
-same parameters.
+same parameters, except where noted.
 
 ```python
 import asyncio
@@ -172,32 +172,9 @@ async def main() -> None:
 asyncio.run(main())
 ```
 
-An executor runs a function somewhere else. `thread_pool.T` runs it on a
-`concurrent.futures.ThreadPoolExecutor` that you own, and in `stranded.a`,
-`loop.T` runs it on a given event loop. `schedule.T(executor_t=...)` binds a
-function to an executor, and `when_all.T(...)` runs functions and returns their
-results in order.
-
-```python
-import asyncio
-import concurrent.futures
-import threading
-
-from stranded.a.execution import schedule, thread_pool
-
-
-async def where() -> str:
-    return threading.current_thread().name
-
-
-async def main() -> None:
-    with concurrent.futures.ThreadPoolExecutor() as thread_pool_executor:
-        f = schedule.T(executor_t=thread_pool.T(thread_pool_executor))(where)
-        print(await f())
-
-
-asyncio.run(main())
-```
+`when_all.T(...)` runs functions and returns their results in order. In
+`stranded.a`, `schedule.T(executor_t=...)` binds a function to an executor,
+such as `loop.T`, which runs it on a given event loop.
 
 `src/stranded/a/execution/DESIGN.md` describes how the pipeline maps onto
 P2300 and where it differs.
