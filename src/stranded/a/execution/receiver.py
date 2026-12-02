@@ -15,13 +15,13 @@ lazy from . import connector
 @dataclasses.dataclass(frozen=True, kw_only=True, slots=True)
 class _AReceiverStoppedF:
     cancelled_error: asyncio.CancelledError
-    f: F[[], object]
+    f: F[[asyncio.CancelledError], object]
 
     async def __call__(self) -> object:
         try:
             raise self.cancelled_error
         except asyncio.CancelledError:
-            return await self.f()
+            return await self.f(self.cancelled_error)
 
 
 @typing.final

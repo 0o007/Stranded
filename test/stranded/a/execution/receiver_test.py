@@ -35,11 +35,11 @@ async def recover_key_error(key_error: KeyError) -> int:
     return -2
 
 
-async def zero() -> int:
+async def zero(cancelled_error: asyncio.CancelledError) -> int:
     return 0
 
 
-async def describe() -> str:
+async def describe(cancelled_error: asyncio.CancelledError) -> str:
     return str(sys.exception())
 
 
@@ -47,7 +47,7 @@ async def show(int_or_str: int | str) -> str:
     return repr(int_or_str)
 
 
-async def reraise() -> int:
+async def reraise(cancelled_error: asyncio.CancelledError) -> int:
     raise
 
 

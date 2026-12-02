@@ -35,11 +35,11 @@ def recover_key_error(key_error: KeyError) -> int:
     return -2
 
 
-def zero() -> int:
+def zero(cancelled_error: concurrent.futures.CancelledError) -> int:
     return 0
 
 
-def describe() -> str:
+def describe(cancelled_error: concurrent.futures.CancelledError) -> str:
     return str(sys.exception())
 
 
@@ -47,7 +47,7 @@ def show(int_or_str: int | str) -> str:
     return repr(int_or_str)
 
 
-def reraise() -> int:
+def reraise(cancelled_error: concurrent.futures.CancelledError) -> int:
     raise
 
 

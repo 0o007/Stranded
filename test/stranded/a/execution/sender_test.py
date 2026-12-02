@@ -31,11 +31,11 @@ async def one() -> int:
     return 1
 
 
-async def zero() -> int:
+async def zero(cancelled_error: asyncio.CancelledError) -> int:
     return 0
 
 
-async def stopped() -> str:
+async def stopped(cancelled_error: asyncio.CancelledError) -> str:
     return 'stopped'
 
 

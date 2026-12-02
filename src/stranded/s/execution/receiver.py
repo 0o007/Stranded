@@ -15,13 +15,13 @@ lazy from . import connector
 @dataclasses.dataclass(frozen=True, kw_only=True, slots=True)
 class _SReceiverStoppedF:
     cancelled_error: concurrent.futures.CancelledError
-    f: F[[], object]
+    f: F[[concurrent.futures.CancelledError], object]
 
     def __call__(self) -> object:
         try:
             raise self.cancelled_error
         except concurrent.futures.CancelledError:
-            return self.f()
+            return self.f(self.cancelled_error)
 
 
 @typing.final

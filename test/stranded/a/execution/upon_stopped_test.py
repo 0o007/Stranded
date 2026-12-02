@@ -10,7 +10,6 @@ from stranded.a.execution import (
     coordinator,
     just,
     sender,
-    stopper_coordinator,
     then,
     upon_error,
     upon_stopped,
@@ -37,27 +36,31 @@ async def recover(exception: Exception) -> int:
     return -1
 
 
-async def zero() -> int:
+async def zero(cancelled_error: asyncio.CancelledError) -> int:
     return 0
 
 
-async def ten() -> int:
+async def ten(cancelled_error: asyncio.CancelledError) -> int:
     return 10
 
 
-async def stop_again() -> int:
+async def stop_again(cancelled_error: asyncio.CancelledError) -> int:
     raise asyncio.CancelledError
 
 
-async def fail_to_recover() -> int:
+async def fail_to_recover(cancelled_error: asyncio.CancelledError) -> int:
     raise KeyError
 
 
-async def describe() -> str:
+async def describe(cancelled_error: asyncio.CancelledError) -> str:
     return str(sys.exception())
 
 
-async def reraise() -> int:
+async def message(cancelled_error: asyncio.CancelledError) -> str:
+    return str(cancelled_error)
+
+
+async def reraise(cancelled_error: asyncio.CancelledError) -> int:
     raise
 
 
@@ -109,6 +112,12 @@ async def test_recovers_from_an_upstream_stop() -> None:
 
 
 @pytest.mark.asyncio
+async def test_handler_takes_the_cancelled_error() -> None:
+    sender_t = just.T()(1) | then.T()(stop_with_message) | then.T()(to_str) | upon_stopped.T()(message)
+    assert await connector.T.of_sender_t(sender_t) == 'stopped at 1'
+
+
+@pytest.mark.asyncio
 async def test_handler_runs_while_the_cancelled_error_is_handled() -> None:
     sender_t = just.T()(1) | then.T()(stop_with_message) | then.T()(to_str) | upon_stopped.T()(describe)
     assert await connector.T.of_sender_t(sender_t) == 'stopped at 1'
@@ -140,9 +149,9 @@ async def test_the_next_step_takes_the_union() -> None:
 
 @pytest.mark.asyncio
 async def test_handlers_compose_into_the_union_of_their_results() -> None:
-    stopper_coordinator_t = upon_stopped.T()(reraise) | upon_stopped.T()(describe)
-    typing.assert_type(stopper_coordinator_t, stopper_coordinator.T[int | str])
-    sender_t = just.T()(1) | then.T()(stop_with_message) | stopper_coordinator_t
+    coordinator_t = upon_stopped.T()(reraise) | upon_stopped.T()(describe)
+    typing.assert_type(coordinator_t, coordinator.T[asyncio.CancelledError, int | str])
+    sender_t = just.T()(1) | then.T()(stop_with_message) | coordinator_t
     assert await connector.T.of_sender_t(sender_t) == 'stopped at 1'
 
 

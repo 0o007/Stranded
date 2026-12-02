@@ -10,7 +10,6 @@ from stranded.s.execution import (
     coordinator,
     just,
     sender,
-    stopper_coordinator,
     then,
     upon_error,
     upon_stopped,
@@ -37,27 +36,31 @@ def recover(exception: Exception) -> int:
     return -1
 
 
-def zero() -> int:
+def zero(cancelled_error: concurrent.futures.CancelledError) -> int:
     return 0
 
 
-def ten() -> int:
+def ten(cancelled_error: concurrent.futures.CancelledError) -> int:
     return 10
 
 
-def stop_again() -> int:
+def stop_again(cancelled_error: concurrent.futures.CancelledError) -> int:
     raise concurrent.futures.CancelledError
 
 
-def fail_to_recover() -> int:
+def fail_to_recover(cancelled_error: concurrent.futures.CancelledError) -> int:
     raise KeyError
 
 
-def describe() -> str:
+def describe(cancelled_error: concurrent.futures.CancelledError) -> str:
     return str(sys.exception())
 
 
-def reraise() -> int:
+def message(cancelled_error: concurrent.futures.CancelledError) -> str:
+    return str(cancelled_error)
+
+
+def reraise(cancelled_error: concurrent.futures.CancelledError) -> int:
     raise
 
 
@@ -95,6 +98,11 @@ def test_recovers_from_an_upstream_stop() -> None:
     assert connector.T.of_sender_t(sender_t)() == '<0>'
 
 
+def test_handler_takes_the_cancelled_error() -> None:
+    sender_t = just.T()(1) | then.T()(stop_with_message) | then.T()(to_str) | upon_stopped.T()(message)
+    assert connector.T.of_sender_t(sender_t)() == 'stopped at 1'
+
+
 def test_handler_runs_while_the_cancelled_error_is_handled() -> None:
     sender_t = just.T()(1) | then.T()(stop_with_message) | then.T()(to_str) | upon_stopped.T()(describe)
     assert connector.T.of_sender_t(sender_t)() == 'stopped at 1'
@@ -122,9 +130,9 @@ def test_the_next_step_takes_the_union() -> None:
 
 
 def test_handlers_compose_into_the_union_of_their_results() -> None:
-    stopper_coordinator_t = upon_stopped.T()(reraise) | upon_stopped.T()(describe)
-    typing.assert_type(stopper_coordinator_t, stopper_coordinator.T[int | str])
-    sender_t = just.T()(1) | then.T()(stop_with_message) | stopper_coordinator_t
+    coordinator_t = upon_stopped.T()(reraise) | upon_stopped.T()(describe)
+    typing.assert_type(coordinator_t, coordinator.T[concurrent.futures.CancelledError, int | str])
+    sender_t = just.T()(1) | then.T()(stop_with_message) | coordinator_t
     assert connector.T.of_sender_t(sender_t)() == 'stopped at 1'
 
 

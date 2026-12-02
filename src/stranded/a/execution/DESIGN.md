@@ -28,8 +28,9 @@ completion channel:
 - `valuer.T[A, B]` holds `f: F[[A], B]` and handles a value.
 - `errorer.T[A, B]` holds `a_type: type[A]` and `f: F[[A], B]`, where `A` is an
   `Exception`, and handles an exception of that type.
-- `stopper.T[A]` holds `f: F[[], A]` and handles a stop. As in P2300's
-  `upon_stopped`, `f` takes no arguments. See [Stoppers](#stoppers).
+- `stopper.T[A]` holds `f: F[[asyncio.CancelledError], A]` and handles a stop.
+  Unlike P2300's `upon_stopped`, `f` takes the `CancelledError`. See
+  [Stoppers](#stoppers).
 
 A stepper, `stepper.T`, is any of the three.
 
@@ -45,8 +46,7 @@ until it is connected and the connector is awaited.
 - `sender_t + stepper_t` returns a new sender with the step added at the end.
   It makes one new snoc link and shares the rest, so the original sender is
   unchanged.
-- `sender_t | coordinator_t` and `sender_t | stopper_coordinator_t` add the
-  steps one at a time.
+- `sender_t | coordinator_t` adds the steps one at a time.
 
 ## Coordinators
 
@@ -55,33 +55,39 @@ takes an `A` and produces a `B`.
 
 - `then.T()(f)` and `upon_error.T()(f)` each make a coordinator of one step.
   `upon_error` makes an errorer for `Exception`.
-- A valuer takes exactly one argument, the previous step's result, and an
-  errorer takes the exception it handles. A stopper takes none. This is what
+- A valuer takes exactly one argument, the previous step's result, an errorer
+  takes the exception it handles, and a stopper takes the `CancelledError`.
+  This is what
   lets mypy check each join. Mypy can't infer a type variable written inside a
   ParamSpec in a self-type, so a coordinator generic over a ParamSpec couldn't
   type its `__ror__`.
-- The steps are stored in execution order, as a `cons.T` at the front and a
-  `snoc.T` at the back. `coordinator | coordinator` appends the right
-  operand's steps to the left operand's snoc. That costs the length of the
-  right operand, so a chain `a | b | c`, which Python groups from the left,
-  builds in linear time.
+- The steps are stored in execution order in a `snoc.T`.
+  `coordinator | coordinator` appends the right operand's steps to the left
+  operand's snoc. That costs the length of the right operand, so a chain
+  `a | b | c`, which Python groups from the left, builds in linear time.
 - As in P2300, there is no `coordinator | receiver`.
 
-A stopper coordinator, `stopper_coordinator.T[B]`, is a run of stoppers that
-recover into a `B`. `upon_stopped.T()(f)` makes one. It doesn't fix the type it
-takes. In C++ every adaptor closure is a template applied when it is piped, but
-a coordinator's types are fixed when it is made, and a stopper's handler says
-nothing about the value type it lets through. So its `|` operators are generic
-at each use:
+`upon_stopped.T()(f)` makes a coordinator of one stopper, a
+`coordinator.T[asyncio.CancelledError, B]`: it takes the stop and recovers into
+a `B`. It can't fix the value type it lets through. In C++ every adaptor
+closure is a template applied when it is piped, but a coordinator's types are
+fixed when it is made, and a stopper's handler says nothing about the value
+type. So overloads on the self-type treat a coordinator that takes
+`CancelledError` as a run of stoppers, and make `|` generic at each use:
 
-- `sender.T[A] | stopper_coordinator.T[B]` is a `sender.T[A | B]`.
-- `coordinator.T[A, C] | stopper_coordinator.T[B]` is a
-  `coordinator.T[A, C | B]`.
-- `stopper_coordinator.T[B] | stopper_coordinator.T[C]` is a
-  `stopper_coordinator.T[B | C]`.
-- `stopper_coordinator.T[B] | coordinator.T[B, C]` is a `coordinator.T[B, C]`.
-  The stoppers go into the coordinator's front `cons.T`. The coordinator must
-  take exactly `B`, because `coordinator.T` is invariant in what it takes.
+- `sender.T[A] | coordinator.T[asyncio.CancelledError, B]` is a
+  `sender.T[A | B]`.
+- `coordinator.T[A, C] | coordinator.T[asyncio.CancelledError, B]` is a
+  `coordinator.T[A, C | B]`. With `CancelledError` for `A`, this is also the
+  rule for two runs of stoppers.
+- `coordinator.T[asyncio.CancelledError, B] | coordinator.T[B, C]` is a
+  `coordinator.T[B, C]`. The coordinator must take exactly `B`, because
+  `coordinator.T` is invariant in what it takes.
+
+So a `then` whose `f` takes a `CancelledError` as its value is typed as a run
+of stoppers. Mypy also infers an inline `then.T()(f)` from the type the
+overload expects, so after a step whose result `f` doesn't accept, an `f` that
+takes `BaseException` matches the stopper overload instead of being rejected.
 
 ## Receivers
 
@@ -139,9 +145,9 @@ Awaiting a connector again runs the pipeline again.
 ## Stoppers
 
 With no stopper left, the connector re-raises the `CancelledError`. A stopper
-runs inside an `except` block that is handling the `CancelledError`, so
-`sys.exception()` returns it and a bare `raise` re-raises the same object,
-message included. A stopper either:
+is called with the `CancelledError`, inside an `except` block that is handling
+it, so `sys.exception()` returns it and a bare `raise` re-raises the same
+object, message included. A stopper either:
 
 - re-raises, and the stop goes on to the next stopper or out of the await; or
 - recovers by returning a value, as P2300's `upon_stopped` does. The value
@@ -200,8 +206,8 @@ join is checked when it is made and the stored chain forgets the types.
 - A stop is a `concurrent.futures.CancelledError`, such as the one raised by
   waiting on a cancelled future. That class is an `Exception`, but the
   connector routes it to `set_stopped` first, so no errorer catches a stop, even
-  one for `CancelledError`. A stopper runs while that error is being handled,
-  so a bare `raise` re-raises it. There is no cancel count.
+  one for `CancelledError`. A stopper takes that error and runs while it is being
+  handled, so a bare `raise` re-raises it. There is no cancel count.
 - It has no `executor`, `loop` or `schedule`.
 
 ## Rules
@@ -229,6 +235,7 @@ join is checked when it is made and the stored chain forgets the types.
 - **Inference at connect:** in a context that expects `object`, such as
   `print(await connector.T.of_sender_t(sender_t))`, mypy solves the sender's
   type from the context, and `sender.T` is invariant, so the call is rejected.
-  The same happens to `sender_t | stopper_coordinator_t` written inline as an
-  argument when the stopper coordinator's type is a union that contains the
-  sender's type. Assigning to a variable first works in both cases.
+  The same happens to `sender_t | coordinator_t` written inline as an
+  argument when the coordinator is a run of stoppers whose type is a union
+  that contains the sender's type. Assigning to a variable first works in both
+  cases.

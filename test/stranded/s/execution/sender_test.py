@@ -31,11 +31,11 @@ def one() -> int:
     return 1
 
 
-def zero() -> int:
+def zero(cancelled_error: concurrent.futures.CancelledError) -> int:
     return 0
 
 
-def stopped() -> str:
+def stopped(cancelled_error: concurrent.futures.CancelledError) -> str:
     return 'stopped'
 
 
