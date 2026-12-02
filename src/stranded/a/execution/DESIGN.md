@@ -17,7 +17,8 @@ below. `stranded.s.execution` has the same design for plain functions. See
 | `set_value`, `set_error`, `set_stopped` | the completion functions of the same names |
 | `just.T()(a)` | `just(a)` |
 | `just_error.T()(exception)`, `just_stopped.T()()` | `just_error(e)`, `just_stopped()` |
-| `let_value.T()(f)` | `let_value(f)` |
+| `let_value.T()(f)`, `let_error.T()(f)`, `let_stopped.T()(f)` | `let_value(f)`, `let_error(f)`, `let_stopped(f)` |
+| `when_all.T()(sender_t, ...)` | `when_all(sndrs...)` |
 | `scheduler.T` | scheduler |
 | `schedule.T()(scheduler_t)` | `schedule(sch)` |
 | `continues_on.T()(scheduler_t)` | `continues_on(sch)` |
@@ -173,7 +174,7 @@ from cancellation of the awaiting task, the count stays raised. A later
 `TaskGroup` or `asyncio.timeout` in that task then acts as if the task were
 still being cancelled.
 
-## Other senders and `let_value`
+## Other senders, `let_value` and `when_all`
 
 `just_error.T()(exception)` and `just_stopped.T()()` are senders whose source
 raises the exception or a new `CancelledError`. Each is a
@@ -187,6 +188,19 @@ An error or a stop that leaves that sender, or `f` itself, reaches the steps
 after `let_value`. Awaits nest only where senders do: one level for each
 `let_value` inside the sender another `let_value` returned, and none for
 `let_value`s in a row.
+
+`let_error.T()(f)` and `let_stopped.T()(f)` do the same on the other two
+channels. They are an errorer and a stopper, so they have the types of
+`upon_error` and `upon_stopped`, and `let_stopped`'s `f` takes the
+`CancelledError` and runs while it is being handled.
+
+`when_all.T()(sender_t, ...)` is a sender of a tuple with one value from each
+sender, in order. Up to five senders keep a type each, as in
+`sender.T[tuple[int, str]]`, and more than five must share one type and give a
+`sender.T[tuple[A, ...]]`. Each sender runs in its own task, in a
+`TaskGroup`. When one fails or stops, the others are cancelled, and once they
+have finished `when_all` raises that exception or `CancelledError`. Cancelling
+the awaiting task cancels every sender.
 
 ## Schedulers
 
@@ -270,6 +284,8 @@ join is checked when it is made and the stored chain forgets the types.
   handled, so a bare `raise` re-raises it. There is no cancel count.
 - It has no `schedule`, `scheduler`, `continues_on` or `starts_on`, and a
   sender can't be called in place of its connector.
+- `when_all` runs its senders one after another, and no later sender runs
+  once one fails or stops.
 
 ## Rules
 
@@ -280,8 +296,6 @@ join is checked when it is made and the stored chain forgets the types.
 
 ## Open
 
-- **Adaptors that aren't steps:** `when_all.T` runs nullary functions. It is
-  not a sender or coordinator yet.
 - **Other schedulers:** `scheduler.T` is an asyncio loop. A thread pool or
   another context would need it to become a protocol.
 - **Scheduler nesting:** each `scheduler.T` nests one connector. Every

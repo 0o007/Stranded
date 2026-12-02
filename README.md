@@ -177,10 +177,13 @@ asyncio.run(main())
 ```
 
 `just_error.T()(exception)` and `just_stopped.T()()` start a pipeline with an
-error or a stop, and `let_value.T()(f)` continues with the sender `f` returns.
+error or a stop. `let_value.T()(f)`, `let_error.T()(f)` and `let_stopped.T()(f)`
+continue with the sender `f` returns.
 
-`when_all.T(...)` runs functions and returns their results in order. In
-`stranded.a`, a `scheduler.T(abstract_event_loop=...)` stands for an event
+`when_all.T()(sender_t, ...)` is a sender of a tuple with each sender's value,
+in order. In `stranded.a` the senders run at the same time.
+
+In `stranded.a`, a `scheduler.T(abstract_event_loop=...)` stands for an event
 loop. `schedule.T()(scheduler_t)` starts a pipeline on that loop,
 `starts_on.T()(scheduler_t, sender_t)` runs a whole sender on it, and
 `sender_t | continues_on.T()(scheduler_t)` moves the rest of a pipeline to it.
