@@ -16,6 +16,8 @@ below. `stranded.s.execution` has the same design for plain functions. See
 | `await connector_t`, `await sender_t` | `start`, then wait for completion, as `sync_wait` does |
 | `set_value`, `set_error`, `set_stopped` | the completion functions of the same names |
 | `just.T()(a)` | `just(a)` |
+| `just_error.T()(exception)`, `just_stopped.T()()` | `just_error(e)`, `just_stopped()` |
+| `let_value.T()(f)` | `let_value(f)` |
 | `scheduler.T` | scheduler |
 | `schedule.T()(scheduler_t)` | `schedule(sch)` |
 | `continues_on.T()(scheduler_t)` | `continues_on(sch)` |
@@ -171,6 +173,21 @@ from cancellation of the awaiting task, the count stays raised. A later
 `TaskGroup` or `asyncio.timeout` in that task then acts as if the task were
 still being cancelled.
 
+## Other senders and `let_value`
+
+`just_error.T()(exception)` and `just_stopped.T()()` are senders whose source
+raises the exception or a new `CancelledError`. Each is a
+`sender.T[typing.Never]`, so a handler piped after it gives a sender of the
+handler's type alone.
+
+`let_value.T()(f)` takes an `f` that returns a sender, and the pipeline goes on
+with that sender's value. It is a valuer that awaits the sender `f` returns, so
+that sender's steps run in a connector of their own, nested inside the valuer.
+An error or a stop that leaves that sender, or `f` itself, reaches the steps
+after `let_value`. Awaits nest only where senders do: one level for each
+`let_value` inside the sender another `let_value` returned, and none for
+`let_value`s in a row.
+
 ## Schedulers
 
 A `scheduler.T` holds an `abstract_event_loop` and stands for running on that
@@ -251,7 +268,8 @@ join is checked when it is made and the stored chain forgets the types.
   connector routes it to `set_stopped` first, so no errorer catches a stop, even
   one for `CancelledError`. A stopper takes that error and runs while it is being
   handled, so a bare `raise` re-raises it. There is no cancel count.
-- It has no `schedule` or `scheduler`.
+- It has no `schedule`, `scheduler`, `continues_on` or `starts_on`, and a
+  sender can't be called in place of its connector.
 
 ## Rules
 
