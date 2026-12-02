@@ -20,9 +20,13 @@ class T[A, B]:
     @typing.overload
     def __or__[A_, B_](self: T[concurrent.futures.CancelledError, A_], t: T[A_, B_], /) -> T[A_, B_]: ...
     @typing.overload
+    def __or__[A_, B_](self: T[Exception, A_], t: T[A_, B_], /) -> T[A_, B_]: ...
+    @typing.overload
     def __or__[A_](self, t: T[B, A_], /) -> T[A, A_]: ...
     @typing.overload
     def __or__[A_](self, t: T[concurrent.futures.CancelledError, A_], /) -> T[A, B | A_]: ...
+    @typing.overload
+    def __or__[A_](self, t: T[Exception, A_], /) -> T[A, B | A_]: ...
     def __or__[A_, B_](self, t: T[A_, B_], /) -> T[A_, B_] | T[A, B_] | T[A, B | B_]:
         stepper_t_snoc_t = self._stepper_t_snoc_t
         for stepper_t in t:
@@ -37,6 +41,8 @@ class T[A, B]:
         sender_t: sender.T[A_],
         /,
     ) -> sender.T[A_ | B_]: ...
+    @typing.overload
+    def __ror__[A_, B_](self: T[Exception, B_], sender_t: sender.T[A_], /) -> sender.T[A_ | B_]: ...
     def __ror__[A_, B_, C_](self: T[A_, B_], sender_t: sender.T[C_], /) -> sender.T[B_] | sender.T[C_ | B_]:
         sender_t_ = typing.cast(sender.T[object], sender_t)
         for stepper_t in self:
@@ -48,7 +54,7 @@ class T[A, B]:
         return T(_stepper_t_snoc_t=snoc.T.of_last(typing.cast(stepper.T, valuer_t)))
 
     @staticmethod
-    def of_errorer_t[A_: Exception, B_](errorer_t: errorer.T[A_, B_], /) -> T[B_, B_]:
+    def of_errorer_t[A_: Exception, B_](errorer_t: errorer.T[A_, B_], /) -> T[Exception, B_]:
         return T(_stepper_t_snoc_t=snoc.T.of_last(typing.cast(stepper.T, errorer_t)))
 
     @staticmethod

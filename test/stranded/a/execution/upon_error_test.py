@@ -4,7 +4,7 @@ import typing
 import pytest
 
 from stranded.a import F
-from stranded.a.execution import connector, just, then, upon_error
+from stranded.a.execution import connector, coordinator, just, sender, then, upon_error, upon_stopped
 
 
 async def add_one(i: int) -> int:
@@ -33,6 +33,14 @@ async def recover_again(exception: Exception) -> int:
 
 async def describe(exception: Exception) -> str:
     return type(exception).__name__
+
+
+async def show(int_or_str: int | str) -> str:
+    return repr(int_or_str)
+
+
+async def zero(cancelled_error: asyncio.CancelledError) -> int:
+    return 0
 
 
 async def fail_to_recover(exception: Exception) -> int:
@@ -128,6 +136,53 @@ async def test_does_not_catch_base_exceptions() -> None:
     sender_t = just.T()(1) | then.T()(abort) | upon_error.T()(recover)
     with pytest.raises(Abort):
         await connector.T.of_sender_t(sender_t)
+
+
+@pytest.mark.asyncio
+async def test_sends_the_union_of_the_value_and_the_handlers_result() -> None:
+    failed_sender_t = just.T()(1) | then.T()(fail) | upon_error.T()(describe)
+    value_sender_t = just.T()(1) | then.T()(add_one) | upon_error.T()(describe)
+    typing.assert_type(failed_sender_t, sender.T[int | str])
+    assert await connector.T.of_sender_t(failed_sender_t) == 'ValueError'
+    assert await connector.T.of_sender_t(value_sender_t) == 2
+
+
+@pytest.mark.asyncio
+async def test_the_next_step_takes_the_union() -> None:
+    failed_sender_t = just.T()(1) | then.T()(fail) | upon_error.T()(describe) | then.T()(show)
+    value_sender_t = just.T()(1) | then.T()(add_one) | upon_error.T()(describe) | then.T()(show)
+    assert await connector.T.of_sender_t(failed_sender_t) == "'ValueError'"
+    assert await connector.T.of_sender_t(value_sender_t) == '2'
+
+
+@pytest.mark.asyncio
+async def test_handlers_compose_into_the_union_of_their_results() -> None:
+    coordinator_t = upon_error.T()(fail_to_recover) | upon_error.T()(describe)
+    typing.assert_type(coordinator_t, coordinator.T[Exception, int | str])
+    assert await connector.T.of_sender_t(just.T()(1) | then.T()(fail) | coordinator_t) == 'KeyError'
+
+
+@pytest.mark.asyncio
+async def test_composes_with_upon_stopped_into_the_union_of_their_results() -> None:
+    coordinator_t = upon_error.T()(describe) | upon_stopped.T()(zero)
+    typing.assert_type(coordinator_t, coordinator.T[Exception, str | int])
+    assert await connector.T.of_sender_t(just.T()(1) | then.T()(fail) | coordinator_t) == 'ValueError'
+    assert await connector.T.of_sender_t(just.T()(1) | then.T()(stop) | coordinator_t) == 0
+
+
+@pytest.mark.asyncio
+async def test_a_coordinator_after_a_handler_takes_the_handlers_type() -> None:
+    coordinator_t = upon_error.T()(recover) | then.T()(to_str)
+    typing.assert_type(coordinator_t, coordinator.T[int, str])
+    assert await connector.T.of_sender_t(just.T()(1) | then.T()(fail) | coordinator_t) == '<-1>'
+    assert await connector.T.of_sender_t(just.T()(1) | coordinator_t) == '<1>'
+
+
+@pytest.mark.asyncio
+async def test_a_handler_after_a_coordinator_adds_its_type() -> None:
+    coordinator_t = then.T()(fail) | upon_error.T()(describe)
+    typing.assert_type(coordinator_t, coordinator.T[int, int | str])
+    assert await connector.T.of_sender_t(just.T()(1) | coordinator_t) == 'ValueError'
 
 
 @pytest.mark.asyncio

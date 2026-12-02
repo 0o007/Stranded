@@ -146,11 +146,10 @@ def main(name: str, /, *, count: int = 1) -> None:
 A sender does nothing until `connector.T.of_sender_t(sender_t)` connects it,
 and the result is awaited in `stranded.a` or called in `stranded.s`. `just`
 starts a pipeline, `then` adds a step, and `upon_error` and `upon_stopped`
-recover from an exception or a cancellation. An `upon_stopped` handler takes the
-`CancelledError` and runs while it is being handled, so a bare
-`raise` passes the stop on. If it returns instead, its value continues the
-pipeline, and the steps after it must accept the union of that type and the
-value type before it. As in C++, recovering doesn't withdraw a task's cancel
+recover from an exception or a cancellation. A handler's value continues the
+pipeline, and the steps after it must accept the union of its type and the
+value type before it. An `upon_stopped` handler takes the `CancelledError` and
+runs while it is being handled, so a bare `raise` passes the stop on. As in C++, recovering doesn't withdraw a task's cancel
 request.
 
 ```python
