@@ -177,8 +177,11 @@ asyncio.run(main())
 ```
 
 `when_all.T(...)` runs functions and returns their results in order. In
-`stranded.a`, `schedule.T(executor_t=...)` binds a function to an executor,
-such as `loop.T`, which runs it on a given event loop.
+`stranded.a`, a `scheduler.T(abstract_event_loop=...)` stands for an event
+loop. `schedule.T()(scheduler_t)` starts a pipeline on that loop,
+`starts_on.T()(scheduler_t, sender_t)` runs a whole sender on it, and
+`sender_t | continues_on.T()(scheduler_t)` moves the rest of a pipeline to it.
+A sender can be awaited directly: `await sender_t`.
 
 `src/stranded/a/execution/DESIGN.md` describes how the pipeline maps onto
 P2300 and where it differs.

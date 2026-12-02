@@ -13,9 +13,13 @@ below. `stranded.s.execution` has the same design for plain functions. See
 | `receiver.T[A, B]` | receiver |
 | `sender_t \| receiver_t` | `connect` |
 | `connector.T[A]` | operation state |
-| `await connector_t` | `start`, then wait for completion, as `sync_wait` does |
+| `await connector_t`, `await sender_t` | `start`, then wait for completion, as `sync_wait` does |
 | `set_value`, `set_error`, `set_stopped` | the completion functions of the same names |
 | `just.T()(a)` | `just(a)` |
+| `scheduler.T` | scheduler |
+| `schedule.T()(scheduler_t)` | `schedule(sch)` |
+| `continues_on.T()(scheduler_t)` | `continues_on(sch)` |
+| `starts_on.T()(scheduler_t, sender_t)` | `starts_on(sch, sndr)` |
 | `then.T()(f)`, `upon_error.T()(f)`, `upon_stopped.T()(f)` | `then(f)`, `upon_error(f)`, `upon_stopped(f)` |
 
 We keep P2300's names except for "coordinator", which replaces "sender adaptor
@@ -167,6 +171,40 @@ from cancellation of the awaiting task, the count stays raised. A later
 `TaskGroup` or `asyncio.timeout` in that task then acts as if the task were
 still being cancelled.
 
+## Schedulers
+
+A `scheduler.T` holds an `abstract_event_loop` and stands for running on that
+loop. It is also a fourth kind of step: `sender_t + scheduler_t` has the
+sender's type, and every step after the scheduler runs on its loop.
+
+`continues_on.T()(scheduler_t)` is the coordinator of that one step. A
+coordinator that passes any type through can't be written as `T[A, A]`, because
+nothing fixes `A` until it is piped. So it is a
+`coordinator.T[scheduler.T, typing.Never]`, and `|` has overloads for that
+type: piped to a sender or joined with another coordinator, it returns the
+other operand's type.
+
+`schedule.T()(scheduler_t)` is `schedule`. It is `just.T()(None) + scheduler_t`,
+a `sender.T[None]` whose steps run on the scheduler's loop. P2300's `schedule`
+sends no value, and here it sends `None`, so a `then` after it takes `None`.
+
+`starts_on.T()(scheduler_t, sender_t)` is `starts_on`. It is `schedule`
+followed by the sender's source, as a valuer that ignores the `None`, and then
+the sender's steps. So the source and every step run on the scheduler's loop.
+
+A step can't move the steps after it, because it never sees the receiver. So
+the move is made at connect, where `scheduler_t + receiver_t` holds everything
+after the scheduler. It returns a receiver whose three channels each hand a new
+connector for `receiver_t` to the scheduler, started with the value, the
+exception or the `CancelledError`, and each is followed by the empty receiver.
+An error or a stop from before the scheduler is therefore handled by the
+errorers and stoppers after it, on the scheduler's loop. The outer connector
+waits for the inner one and returns or raises what it does.
+
+Calling a scheduler, `await scheduler_t(f)`, runs `f` on its loop. On another
+loop it runs in a new task there. On the scheduler's own loop it runs inline,
+where P2300's `schedule` would go through the loop's queue.
+
 ## Running in a loop, not by nesting
 
 In P2300 each receiver calls the next one's `set_value`, so calls nest one level
@@ -213,7 +251,7 @@ join is checked when it is made and the stored chain forgets the types.
   connector routes it to `set_stopped` first, so no errorer catches a stop, even
   one for `CancelledError`. A stopper takes that error and runs while it is being
   handled, so a bare `raise` re-raises it. There is no cancel count.
-- It has no `executor`, `loop` or `schedule`.
+- It has no `schedule` or `scheduler`.
 
 ## Rules
 
@@ -224,11 +262,18 @@ join is checked when it is made and the stored chain forgets the types.
 
 ## Open
 
-- **Adaptors that aren't steps:** `when_all.T` runs nullary functions and
-  `schedule.T` binds one to an executor such as `loop.T`. Neither is a sender
-  or coordinator yet.
-- **`continues_on`:** hand the rest of the pipeline to another executor. The
-  connector's loop is the place to switch between steps.
+- **Adaptors that aren't steps:** `when_all.T` runs nullary functions. It is
+  not a sender or coordinator yet.
+- **Other schedulers:** `scheduler.T` is an asyncio loop. A thread pool or
+  another context would need it to become a protocol.
+- **Scheduler nesting:** each `scheduler.T` nests one connector. Every
+  scheduler in a pipeline leaves a task waiting until the steps after it
+  finish, and schedulers onto the loop that is already running nest awaits, so
+  a few hundred of them in a row raise `RecursionError`. Having the outermost
+  connector resubmit the rest would fix both.
+- **Stops across loops:** cancelling the awaiting task stops it at once. The
+  steps on the scheduler's loop are cancelled later, and what their stoppers
+  return is dropped.
 - **Environment and stop tokens:** there is no receiver environment and no stop
   token. A stop is only a `CancelledError`.
 - **Typed `upon_error`:** `errorer.T` matches on `a_type`, but `upon_error`

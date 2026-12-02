@@ -6,7 +6,7 @@ import dataclasses
 import typing
 
 from .. import snoc
-from . import valuer, errorer, sender, stepper, stopper
+from . import valuer, errorer, scheduler, sender, stepper, stopper
 
 
 @typing.final
@@ -17,6 +17,10 @@ class T[A, B]:
     def __iter__(self) -> collections.abc.Iterator[stepper.T]:
         return iter(self._stepper_t_snoc_t)
 
+    @typing.overload
+    def __or__[A_, B_](self: T[scheduler.T, typing.Never], t: T[A_, B_], /) -> T[A_, B_]: ...
+    @typing.overload
+    def __or__(self, t: T[scheduler.T, typing.Never], /) -> T[A, B]: ...
     @typing.overload
     def __or__[A_, B_](self: T[asyncio.CancelledError, A_], t: T[A_, B_], /) -> T[A_, B_]: ...
     @typing.overload
@@ -33,6 +37,8 @@ class T[A, B]:
             stepper_t_snoc_t += stepper_t
         return T(_stepper_t_snoc_t=stepper_t_snoc_t)
 
+    @typing.overload
+    def __ror__[A_](self: T[scheduler.T, typing.Never], sender_t: sender.T[A_], /) -> sender.T[A_]: ...
     @typing.overload
     def __ror__(self, sender_t: sender.T[A], /) -> sender.T[B]: ...
     @typing.overload
@@ -52,6 +58,10 @@ class T[A, B]:
     @staticmethod
     def of_errorer_t[A_: Exception, B_](errorer_t: errorer.T[A_, B_], /) -> T[Exception, B_]:
         return T(_stepper_t_snoc_t=snoc.T.of_last(typing.cast(stepper.T, errorer_t)))
+
+    @staticmethod
+    def of_scheduler_t(scheduler_t: scheduler.T, /) -> T[scheduler.T, typing.Never]:
+        return T(_stepper_t_snoc_t=snoc.T.of_last(scheduler_t))
 
     @staticmethod
     def of_stopper_t[A_](stopper_t: stopper.T[A_], /) -> T[asyncio.CancelledError, A_]:

@@ -159,3 +159,21 @@ async def test_await_runs_a_long_chain_without_recursion() -> None:
     for _ in range(100_000):
         sender_t = sender_t | then.T()(add_one)
     assert await connector.T.of_sender_t(sender_t | then.T()(to_str)) == '<100000>'
+
+
+@pytest.mark.asyncio
+async def test_await_of_a_sender_returns_the_final_value() -> None:
+    assert await (just.T()(1) | then.T()(add_one) | then.T()(to_str)) == '<2>'
+
+
+@pytest.mark.asyncio
+async def test_await_of_a_sender_raises_a_stepper_exception() -> None:
+    with pytest.raises(ValueError):
+        await (just.T()(1) | then.T()(fail))
+
+
+@pytest.mark.asyncio
+async def test_await_of_a_sender_is_repeatable() -> None:
+    sender_t = just.T()(1) | then.T()(add_one)
+    assert await sender_t == 2
+    assert await sender_t == 2

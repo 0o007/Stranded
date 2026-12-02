@@ -8,7 +8,7 @@ from . import sender
 
 @typing.final
 @dataclasses.dataclass(frozen=True, kw_only=True, slots=True)
-class _AJustF[A]:
+class F[A]:
     a: A
 
     async def __call__(self) -> A:
@@ -19,4 +19,4 @@ class _AJustF[A]:
 @dataclasses.dataclass(frozen=True, kw_only=True, slots=True)
 class T:
     def __call__[A_](self, a: A_, /) -> sender.T[A_]:
-        return sender.T.of_f(_AJustF(a=a))
+        return sender.T.of_f(F(a=a))
