@@ -48,7 +48,7 @@ class _ARetryWrapperCreated[**P, R]:
 class _ARetryWrapperCreating:
     n: int
 
-    def to_created_t[**P, R](self, *, f: F[P, R]) -> _ARetryWrapperCreated[P, R]:
+    def to_created_t[**P_, R_](self, *, f: F[P_, R_]) -> _ARetryWrapperCreated[P_, R_]:
         return _ARetryWrapperCreated(n=self.n)
 
 
@@ -57,7 +57,7 @@ class _ARetryWrapperCreating:
 class T:
     n: int = sys.maxsize
 
-    def __call__[**P, R](self, f: F[P, R], /) -> F[P, R]:
+    def __call__[**P_, R_](self, f: F[P_, R_], /) -> F[P_, R_]:
         return subordinator.creating.T(
             wrapper_creating_t=_ARetryWrapperCreating(n=self.n),
         ).to_created_t(

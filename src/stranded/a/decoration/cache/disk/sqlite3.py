@@ -90,14 +90,14 @@ class _ACacheDiskSqlite3WrapperCreating:
     serialize: typing.Callable[[object], str]
     version: str
 
-    def to_created_t[**P, R](self, *, f: F[P, R]) -> _ACacheDiskSqlite3WrapperCreated[P, R]:
+    def to_created_t[**P_, R_](self, *, f: F[P_, R_]) -> _ACacheDiskSqlite3WrapperCreated[P_, R_]:
         table_name = f'{f.__module__}.{f.__qualname__}.{self.version}'
         connection = sqlite3.connect(self.path, check_same_thread=False, isolation_level=None)
         connection.execute(
             f'CREATE TABLE IF NOT EXISTS `{table_name}` (key TEXT PRIMARY KEY NOT NULL UNIQUE, r TEXT NOT NULL)',
         )
         signature = inspect.signature(f, annotation_format=annotationlib.Format.FORWARDREF)
-        wrapper_created: _ACacheDiskSqlite3WrapperCreated[P, R] = _ACacheDiskSqlite3WrapperCreated(
+        wrapper_created: _ACacheDiskSqlite3WrapperCreated[P_, R_] = _ACacheDiskSqlite3WrapperCreated(
             bound_signature=signature.replace(parameters=tuple(signature.parameters.values())[1:]),
             connection=connection,
             deserialize=self.deserialize,
@@ -118,7 +118,7 @@ class T:
     serialize: typing.Callable[[object], str] = repr
     version: str = '0.0.0'
 
-    def __call__[**P, R](self, f: F[P, R], /) -> F[P, R]:
+    def __call__[**P_, R_](self, f: F[P_, R_], /) -> F[P_, R_]:
         return subordinator.creating.T(
             wrapper_creating_t=_ACacheDiskSqlite3WrapperCreating(
                 deserialize=self.deserialize, path=self.path, serialize=self.serialize, version=self.version,

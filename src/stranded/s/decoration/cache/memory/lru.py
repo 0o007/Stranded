@@ -77,7 +77,7 @@ class _SCacheMemoryLruKey:
             if isinstance(value, _SCacheMemoryLruRef)
         )
 
-    def bind[V](self, future_by_key: collections.OrderedDict[_SCacheMemoryLruKey, V]) -> None:
+    def bind[V_](self, future_by_key: collections.OrderedDict[_SCacheMemoryLruKey, V_]) -> None:
         future_by_key_ref = weakref.ref(typing.cast(_FutureByKey, future_by_key))
         for ref in self.refs:
             ref.bind(future_by_key_ref, self)
@@ -160,7 +160,7 @@ class _SCacheMemoryLruWrapperCreated[**P, R]:
 class _SCacheMemoryLruWrapperCreating:
     size: int
 
-    def to_created_t[**P, R](self, *, f: F[P, R]) -> _SCacheMemoryLruWrapperCreated[P, R]:
+    def to_created_t[**P_, R_](self, *, f: F[P_, R_]) -> _SCacheMemoryLruWrapperCreated[P_, R_]:
         return _SCacheMemoryLruWrapperCreated(f=f, size=self.size)
 
 
@@ -168,7 +168,7 @@ class _SCacheMemoryLruWrapperCreating:
 class T:
     size: int = sys.maxsize
 
-    def __call__[**P, R](self, f: F[P, R], /) -> F[P, R]:
+    def __call__[**P_, R_](self, f: F[P_, R_], /) -> F[P_, R_]:
         return subordinator.creating.T(
             wrapper_creating_t=_SCacheMemoryLruWrapperCreating(size=self.size),
         ).to_created_t(f=f)

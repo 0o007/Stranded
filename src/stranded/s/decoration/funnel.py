@@ -90,12 +90,12 @@ class _SFunnelWrapperCreated[**P, R]:
 @typing.final
 @dataclasses.dataclass(frozen=True, kw_only=True, slots=True)
 class _SFunnelWrapperCreating:
-    def to_created_t[**P, R](self, *, f: F[P, R]) -> _SFunnelWrapperCreated[P, R]:
+    def to_created_t[**P_, R_](self, *, f: F[P_, R_]) -> _SFunnelWrapperCreated[P_, R_]:
         return _SFunnelWrapperCreated()
 
 
 @typing.final
 @dataclasses.dataclass(frozen=True, kw_only=True, slots=True)
 class T:
-    def __call__[**P, R](self, f: F[P, R], /) -> F[P, R]:
+    def __call__[**P_, R_](self, f: F[P_, R_], /) -> F[P_, R_]:
         return subordinator.creating.T(wrapper_creating_t=_SFunnelWrapperCreating()).to_created_t(f=f)

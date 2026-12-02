@@ -13,7 +13,7 @@ from . import created
 class T:
     wrapper_creating_t: wrapper.creating.T
 
-    def to_created_t[**P, R](self, *, f: F[P, R]) -> created.T[P, R]:
+    def to_created_t[**P_, R_](self, *, f: F[P_, R_]) -> created.T[P_, R_]:
         match f:
             case created.T() as created_t:
                 return created.T(

@@ -88,19 +88,19 @@ class _SLogWrapperCreated[**P, R]:
 
 @typing.final
 @dataclasses.dataclass(frozen=True, kw_only=True, slots=True)
-class _SLogWrapperCreating[**LP, LR]:
-    call_level: typing.Callable[LP, _Level]
+class _SLogWrapperCreating[**P, R]:
+    call_level: typing.Callable[P, _Level]
     except_level: typing.Callable[[BaseException], _Level]
-    return_level: typing.Callable[[LR], _Level]
+    return_level: typing.Callable[[R], _Level]
 
-    def to_created_t[**P, R](self, *, f: F[P, R]) -> _SLogWrapperCreated[P, R]:
+    def to_created_t[**P_, R_](self, *, f: F[P_, R_]) -> _SLogWrapperCreated[P_, R_]:
         signature = inspect.signature(f, annotation_format=annotationlib.Format.FORWARDREF)
         return _SLogWrapperCreated(
             bound_signature=signature.replace(parameters=tuple(signature.parameters.values())[1:]),
-            call_level=typing.cast(typing.Callable[P, _Level], self.call_level),
+            call_level=typing.cast(typing.Callable[P_, _Level], self.call_level),
             except_level=self.except_level,
             logger=logging.getLogger(f'{f.__module__}.{f.__name__}'),
-            return_level=typing.cast(typing.Callable[[R], _Level], self.return_level),
+            return_level=typing.cast(typing.Callable[[R_], _Level], self.return_level),
             signature=signature,
         )
 
@@ -114,7 +114,7 @@ class T[**P, R]:
     except_level: typing.Callable[[BaseException], Level] = _except_level
     return_level: typing.Callable[[R], Level] = _return_level
 
-    def __call__[**FP, FR](self, f: F[FP, FR], /) -> F[FP, FR]:
+    def __call__[**P_, R_](self, f: F[P_, R_], /) -> F[P_, R_]:
         return subordinator.creating.T(
             wrapper_creating_t=_SLogWrapperCreating(
                 call_level=self.call_level,

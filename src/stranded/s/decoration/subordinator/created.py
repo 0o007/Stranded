@@ -56,23 +56,23 @@ class T[**P, R]:
     def __get__(self, instance: None, owner: type[object] | None = None) -> typing.Self: ...
 
     @typing.overload
-    def __get__[Instance, **BoundP](
-        self: T[typing.Concatenate[Instance, BoundP], R],
-        instance: Instance,
+    def __get__[Instance_, **P_](
+        self: T[typing.Concatenate[Instance_, P_], R],
+        instance: Instance_,
         owner: type[object] | None = None,
-    ) -> T[BoundP, R]: ...
+    ) -> T[P_, R]: ...
 
-    def __get__[**BoundP](
+    def __get__[**P_](
         self,
         instance: object,
         owner: type[object] | None = None,
-    ) -> typing.Self | T[BoundP, R]:
+    ) -> typing.Self | T[P_, R]:
         if instance is None:
             return self
         wrapper_created_ts_tuple = tuple(
             wrapper_created_t.__get__(instance, owner) for wrapper_created_t in self.wrapper_created_ts_tuple
         )
         return T(
-            wrapper_created_ts_tuple=typing.cast(tuple[wrapper.created.T[BoundP, R], ...], wrapper_created_ts_tuple),
-            f=typing.cast(F[BoundP, R], types.MethodType(self.f, instance)),
+            wrapper_created_ts_tuple=typing.cast(tuple[wrapper.created.T[P_, R], ...], wrapper_created_ts_tuple),
+            f=typing.cast(F[P_, R], types.MethodType(self.f, instance)),
         )

@@ -48,7 +48,7 @@ class _SRetryWrapperCreated[**P, R]:
 class _SRetryWrapperCreating:
     n: int
 
-    def to_created_t[**P, R](self, *, f: F[P, R]) -> _SRetryWrapperCreated[P, R]:
+    def to_created_t[**P_, R_](self, *, f: F[P_, R_]) -> _SRetryWrapperCreated[P_, R_]:
         return _SRetryWrapperCreated(n=self.n)
 
 
@@ -57,7 +57,7 @@ class _SRetryWrapperCreating:
 class T:
     n: int = sys.maxsize
 
-    def __call__[**P, R](self, f: F[P, R], /) -> F[P, R]:
+    def __call__[**P_, R_](self, f: F[P_, R_], /) -> F[P_, R_]:
         return subordinator.creating.T(
             wrapper_creating_t=_SRetryWrapperCreating(n=self.n),
         ).to_created_t(

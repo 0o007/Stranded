@@ -30,7 +30,7 @@ class T[R]:
         return T(fs_tuple=(*self.fs_tuple, *t.fs_tuple))
 
     @staticmethod
-    def of_f[**P, R_](f: F[P, R_], /) -> T[R_]:
+    def of_f[**P_, R_](f: F[P_, R_], /) -> T[R_]:
         return T(fs_tuple=(typing.cast(_SCommandF, f),))
 
     def to_long_str(self) -> str:

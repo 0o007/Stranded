@@ -104,7 +104,7 @@ class _AThrottleWrapperCreating:
     max_running: int
     max_waiting: int
 
-    def to_created_t[**P, R](self, *, f: F[P, R]) -> _AThrottleWrapperCreated[P, R]:
+    def to_created_t[**P_, R_](self, *, f: F[P_, R_]) -> _AThrottleWrapperCreated[P_, R_]:
         return _AThrottleWrapperCreated(max_running=self.max_running, max_waiting=self.max_waiting)
 
 
@@ -114,7 +114,7 @@ class T:
     max_running: int = sys.maxsize
     max_waiting: int = sys.maxsize
 
-    def __call__[**P, R](self, f: F[P, R], /) -> F[P, R]:
+    def __call__[**P_, R_](self, f: F[P_, R_], /) -> F[P_, R_]:
         return subordinator.creating.T(
             wrapper_creating_t=_AThrottleWrapperCreating(max_running=self.max_running, max_waiting=self.max_waiting),
         ).to_created_t(f=f)

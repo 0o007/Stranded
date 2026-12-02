@@ -18,5 +18,5 @@ class _AJustF[A]:
 @typing.final
 @dataclasses.dataclass(frozen=True, kw_only=True, slots=True)
 class T:
-    def __call__[A](self, a: A, /) -> sender.T[A]:
+    def __call__[A_](self, a: A_, /) -> sender.T[A_]:
         return sender.T.of_f(_AJustF(a=a))

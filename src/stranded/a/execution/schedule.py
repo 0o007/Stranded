@@ -22,5 +22,5 @@ class _AScheduleF[R]:
 class T:
     executor_t: executor.T
 
-    def __call__[R](self, f: F[[], R], /) -> F[[], R]:
+    def __call__[R_](self, f: F[[], R_], /) -> F[[], R_]:
         return _AScheduleF(executor_t=self.executor_t, f=f)
