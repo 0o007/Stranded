@@ -35,38 +35,11 @@ class _AReceiverRaiseF:
 
 @typing.final
 @dataclasses.dataclass(frozen=True, kw_only=True, slots=True)
-class _AReceiverScheduledF[B]:
-    f: F[[], object]
-    t: T[object, B]
-
-    async def __call__(self) -> B:
-        return await connector.T(f=self.f, receiver_t=self.t)
-
-
-@typing.final
-@dataclasses.dataclass(frozen=True, kw_only=True, slots=True)
-class _AReceiverScheduleF[B]:
-    scheduler_t: scheduler.T
-    t: T[object, B]
-
-    async def set_error(self, exception: Exception, /) -> B:
-        return await self.scheduler_t(_AReceiverScheduledF(f=_AReceiverRaiseF(base_exception=exception), t=self.t))
-
-    async def set_stopped(self, cancelled_error: asyncio.CancelledError, /) -> B:
-        return await self.scheduler_t(
-            _AReceiverScheduledF(f=_AReceiverRaiseF(base_exception=cancelled_error), t=self.t)
-        )
-
-    async def set_value(self, a: object, /) -> B:
-        return await self.scheduler_t(_AReceiverScheduledF(f=just.F(a=a), t=self.t))
-
-
-@typing.final
-@dataclasses.dataclass(frozen=True, kw_only=True, slots=True)
 class T[A, B]:
     _valuer_t_t_tuple_or_none: tuple[valuer.T[A, object], T[object, B]] | None
     _errorer_t_t_tuple_or_none: tuple[errorer.T[Exception, object], T[object, B]] | None
     _stopper_t_t_tuple_or_none: tuple[stopper.T[object], T[object, B]] | None
+    _scheduler_t_t_tuple_or_none: tuple[scheduler.T, T[object, B]] | None
 
     @typing.overload
     def __radd__[A_](self, valuer_t: valuer.T[A_, A], /) -> T[A_, B]: ...
@@ -91,12 +64,11 @@ class T[A, B]:
             case stopper.T() as stopper_t:
                 return dataclasses.replace(b_t, _stopper_t_t_tuple_or_none=(stopper_t, t))
             case scheduler.T() as scheduler_t:
-                a_receiver_schedule_f = _AReceiverScheduleF(scheduler_t=scheduler_t, t=t)
-                t_: T[object, B] = T.of()
                 return T(
-                    _valuer_t_t_tuple_or_none=(valuer.T(f=a_receiver_schedule_f.set_value), t_),
-                    _errorer_t_t_tuple_or_none=(errorer.T(a_type=Exception, f=a_receiver_schedule_f.set_error), t_),
-                    _stopper_t_t_tuple_or_none=(stopper.T(f=a_receiver_schedule_f.set_stopped), t_),
+                    _valuer_t_t_tuple_or_none=None,
+                    _errorer_t_t_tuple_or_none=None,
+                    _stopper_t_t_tuple_or_none=None,
+                    _scheduler_t_t_tuple_or_none=(scheduler_t, t),
                 )
 
     def __ror__(self, sender_t: sender.T[A], /) -> connector.T[B]:
@@ -107,25 +79,49 @@ class T[A, B]:
 
     @staticmethod
     def of() -> T[A, A]:
-        return T(_valuer_t_t_tuple_or_none=None, _errorer_t_t_tuple_or_none=None, _stopper_t_t_tuple_or_none=None)
+        return T(
+            _valuer_t_t_tuple_or_none=None,
+            _errorer_t_t_tuple_or_none=None,
+            _stopper_t_t_tuple_or_none=None,
+            _scheduler_t_t_tuple_or_none=None,
+        )
 
-    def set_error(self, exception: Exception, /) -> tuple[F[[], object], T[object, B]] | None:
+    def set_error(
+        self,
+        exception: Exception,
+        /,
+    ) -> tuple[F[[], object], T[object, B], scheduler.T | None] | None:
+        scheduler_t_t_tuple_or_none = self._scheduler_t_t_tuple_or_none
         errorer_t_t_tuple_or_none = self._errorer_t_t_tuple_or_none
         while errorer_t_t_tuple_or_none is not None:
             errorer_t, t = errorer_t_t_tuple_or_none
             if isinstance(exception, errorer_t.a_type):
-                return functools.partial(errorer_t.f, exception), t
+                return functools.partial(errorer_t.f, exception), t, None
+            scheduler_t_t_tuple_or_none = t._scheduler_t_t_tuple_or_none
             errorer_t_t_tuple_or_none = t._errorer_t_t_tuple_or_none
+        if scheduler_t_t_tuple_or_none is None:
+            return None
+        scheduler_t, t = scheduler_t_t_tuple_or_none
+        return _AReceiverRaiseF(base_exception=exception), t, scheduler_t
+
+    def set_stopped(
+        self,
+        cancelled_error: asyncio.CancelledError,
+        /,
+    ) -> tuple[F[[], object], T[object, B], scheduler.T | None] | None:
+        if self._stopper_t_t_tuple_or_none is not None:
+            stopper_t, t = self._stopper_t_t_tuple_or_none
+            return _AReceiverStoppedF(cancelled_error=cancelled_error, f=stopper_t.f), t, None
+        if self._scheduler_t_t_tuple_or_none is not None:
+            scheduler_t, t = self._scheduler_t_t_tuple_or_none
+            return _AReceiverRaiseF(base_exception=cancelled_error), t, scheduler_t
         return None
 
-    def set_stopped(self, cancelled_error: asyncio.CancelledError, /) -> tuple[F[[], object], T[object, B]] | None:
-        if self._stopper_t_t_tuple_or_none is None:
-            return None
-        stopper_t, t = self._stopper_t_t_tuple_or_none
-        return _AReceiverStoppedF(cancelled_error=cancelled_error, f=stopper_t.f), t
-
-    def set_value(self, a: A, /) -> tuple[F[[], object], T[object, B]] | None:
-        if self._valuer_t_t_tuple_or_none is None:
-            return None
-        valuer_t, t = self._valuer_t_t_tuple_or_none
-        return functools.partial(valuer_t.f, a), t
+    def set_value(self, a: A, /) -> tuple[F[[], object], T[object, B], scheduler.T | None] | None:
+        if self._valuer_t_t_tuple_or_none is not None:
+            valuer_t, t = self._valuer_t_t_tuple_or_none
+            return functools.partial(valuer_t.f, a), t, None
+        if self._scheduler_t_t_tuple_or_none is not None:
+            scheduler_t, t = self._scheduler_t_t_tuple_or_none
+            return just.F(a=a), t, scheduler_t
+        return None

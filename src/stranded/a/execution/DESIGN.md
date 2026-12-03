@@ -139,7 +139,8 @@ pipeline in the awaiting task:
    `set_stopped`. On any other `Exception`, it calls `set_error`.
 3. If that returns a step and a receiver, they become current and it goes back
    to 1. If it returns `None`, the await returns the value, or re-raises the
-   exception or the `CancelledError`.
+   exception or the `CancelledError`. If it also returns a scheduler, the rest
+   runs on that scheduler's loop. See [Schedulers](#schedulers).
 
 So an exception skips every step until the first matching errorer after it, and
 a stop skips every step until the first stopper after it. A handler's result
@@ -236,17 +237,39 @@ followed by the sender's source, as a valuer that ignores the `None`, and then
 the sender's steps. So the source and every step run on the scheduler's loop.
 
 A step can't move the steps after it, because it never sees the receiver. So
-the move is made at connect, where `scheduler_t + receiver_t` holds everything
-after the scheduler. It returns a receiver whose three channels each hand a new
-connector for `receiver_t` to the scheduler, started with the value, the
-exception or the `CancelledError`, and each is followed by the empty receiver.
-An error or a stop from before the scheduler is therefore handled by the
-errorers and stoppers after it, on the scheduler's loop. The outer connector
-waits for the inner one and returns or raises what it does.
+the move is made by the receiver and the connector. `scheduler_t + receiver_t`
+is a receiver that holds the scheduler and `receiver_t`, and every step added
+before it keeps them for the channels it doesn't handle. When a completion
+function finds no step left before the scheduler, it returns the scheduler too,
+with a function that returns the value or raises the exception or the
+`CancelledError` again, and `receiver_t`. So an error or a stop from before the
+scheduler is handled by the errorers and stoppers after it, on its loop.
 
-Calling a scheduler, `await scheduler_t(f)`, runs `f` on its loop. On another
-loop it runs in a new task there. On the scheduler's own loop it runs inline,
-where P2300's `schedule` would go through the loop's queue.
+The connector runs the steps before the first scheduler in the awaiting task.
+From then on the steps run in segments, one task for each stretch between
+schedulers:
+
+- A segment runs its steps on its loop. When a completion function returns a
+  scheduler, the segment starts the next segment on that scheduler's loop and
+  ends. Loops hand the steps to each other, and the awaiting loop takes no part.
+- The last segment sets a future on the awaiting loop, and the awaiting task
+  returns its value or raises its exception or `CancelledError`.
+- A scheduler of the loop that is already running starts a segment too, so the
+  steps after it go through the loop's queue, as P2300's `schedule` does.
+- A segment's context variables are a copy of those of the segment before it.
+
+Whatever the number of schedulers, there are two tasks: the awaiting one and
+the current segment.
+
+Cancelling the awaiting task cancels the current segment, wherever it is, and
+the awaiting task goes on waiting. The `CancelledError` is raised in that
+segment's current step, so it is a stop like any other: a stopper after it can
+recover, and the await then returns the stopper's value. With no stopper the
+await raises the `CancelledError` once the segment has ended. Each cancel stops
+one step.
+
+A scheduler whose loop is closed raises `RuntimeError` out of the await, past
+every errorer.
 
 ## Running in a loop, not by nesting
 
@@ -310,14 +333,11 @@ join is checked when it is made and the stored chain forgets the types.
 
 - **Other schedulers:** `scheduler.T` is an asyncio loop. A thread pool or
   another context would need it to become a protocol.
-- **Scheduler nesting:** each `scheduler.T` nests one connector. Every
-  scheduler in a pipeline leaves a task waiting until the steps after it
-  finish, and schedulers onto the loop that is already running nest awaits, so
-  a few hundred of them in a row raise `RecursionError`. Having the outermost
-  connector resubmit the rest would fix both.
-- **Stops across loops:** cancelling the awaiting task stops it at once. The
-  steps on the scheduler's loop are cancelled later, and what their stoppers
-  return is dropped.
+- **Loops that stop:** a scheduler whose loop is stopped but not closed, or
+  stops before its segment ends, leaves the await waiting for good.
+- **Steps that ignore a stop:** the awaiting task waits for the current segment
+  after cancelling it, so a step on another loop that never ends keeps the
+  awaiting task from ending.
 - **Environment and stop tokens:** there is no receiver environment and no stop
   token. A stop is only a `CancelledError`.
 - **Unused parts:** nothing reads a sender's `State` yet.
