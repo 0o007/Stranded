@@ -203,3 +203,62 @@ async def test_recovers_after_a_long_chain_without_recursion() -> None:
     for _ in range(100_000):
         sender_t = sender_t | then.T()(add_one)
     assert await connector.T.of_sender_t(sender_t | upon_error.T()(recover)) == -1
+
+
+async def fail_with_value_error(i: int) -> int:
+    raise ValueError(i)
+
+
+async def fail_with_key_error(i: int) -> int:
+    raise KeyError(i)
+
+
+async def value_error_to_float(value_error: ValueError) -> float:
+    return float(str(value_error))
+
+
+async def lookup_error_name(lookup_error: LookupError) -> str:
+    return type(lookup_error).__name__
+
+
+@pytest.mark.asyncio
+async def test_a_type_handles_an_exception_of_that_type() -> None:
+    sender_t = just.T()(1) | then.T()(fail_with_value_error) | upon_error.T()(value_error_to_float, a_type=ValueError)
+    typing.assert_type(sender_t, sender.T[int | float])
+    assert await connector.T.of_sender_t(sender_t) == 1.0
+
+
+@pytest.mark.asyncio
+async def test_a_type_handles_an_exception_of_a_subtype() -> None:
+    sender_t = just.T()(1) | then.T()(fail_with_key_error) | upon_error.T()(lookup_error_name, a_type=LookupError)
+    assert await connector.T.of_sender_t(sender_t) == 'KeyError'
+
+
+@pytest.mark.asyncio
+async def test_a_type_does_not_handle_an_exception_of_another_type() -> None:
+    sender_t = just.T()(1) | then.T()(fail_with_key_error) | upon_error.T()(value_error_to_float, a_type=ValueError)
+    with pytest.raises(KeyError):
+        await connector.T.of_sender_t(sender_t)
+
+
+@pytest.mark.asyncio
+async def test_an_exception_passes_a_handler_of_another_type_to_one_of_its_type() -> None:
+    coordinator_t = upon_error.T()(value_error_to_float, a_type=ValueError) | upon_error.T()(
+        lookup_error_name,
+        a_type=LookupError,
+    )
+    typing.assert_type(coordinator_t, coordinator.T[Exception, float | str])
+    assert await connector.T.of_sender_t(just.T()(1) | then.T()(fail_with_key_error) | coordinator_t) == 'KeyError'
+    assert await connector.T.of_sender_t(just.T()(1) | then.T()(fail_with_value_error) | coordinator_t) == 1.0
+
+
+@pytest.mark.asyncio
+async def test_a_handler_of_exception_takes_a_narrower_a_type() -> None:
+    async def name(exception: Exception) -> str:
+        return type(exception).__name__
+
+    value_error_sender_t = just.T()(1) | then.T()(fail_with_value_error) | upon_error.T()(name, a_type=ValueError)
+    key_error_sender_t = just.T()(1) | then.T()(fail_with_key_error) | upon_error.T()(name, a_type=ValueError)
+    assert await connector.T.of_sender_t(value_error_sender_t) == 'ValueError'
+    with pytest.raises(KeyError):
+        await connector.T.of_sender_t(key_error_sender_t)

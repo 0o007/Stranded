@@ -178,7 +178,9 @@ asyncio.run(main())
 
 `just_error.T()(exception)` and `just_stopped.T()()` start a pipeline with an
 error or a stop. `let_value.T()(f)`, `let_error.T()(f)` and `let_stopped.T()(f)`
-continue with the sender `f` returns.
+continue with the sender `f` returns. `upon_error.T()(f, a_type=ValueError)`
+handles only that type of exception. `stopped_as_optional.T()()` turns a stop
+into `None`, and `stopped_as_error.T()(exception)` turns it into an error.
 
 `when_all.T()(sender_t, ...)` is a sender of a tuple with each sender's value,
 in order. In `stranded.a` the senders run at the same time.

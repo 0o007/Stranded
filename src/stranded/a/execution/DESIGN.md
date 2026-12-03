@@ -19,6 +19,7 @@ below. `stranded.s.execution` has the same design for plain functions. See
 | `just_error.T()(exception)`, `just_stopped.T()()` | `just_error(e)`, `just_stopped()` |
 | `let_value.T()(f)`, `let_error.T()(f)`, `let_stopped.T()(f)` | `let_value(f)`, `let_error(f)`, `let_stopped(f)` |
 | `when_all.T()(sender_t, ...)` | `when_all(sndrs...)` |
+| `stopped_as_optional.T()()`, `stopped_as_error.T()(exception)` | `stopped_as_optional()`, `stopped_as_error(e)` |
 | `scheduler.T` | scheduler |
 | `schedule.T()(scheduler_t)` | `schedule(sch)` |
 | `continues_on.T()(scheduler_t)` | `continues_on(sch)` |
@@ -194,6 +195,17 @@ channels. They are an errorer and a stopper, so they have the types of
 `upon_error` and `upon_stopped`, and `let_stopped`'s `f` takes the
 `CancelledError` and runs while it is being handled.
 
+`upon_error.T()(f, a_type=ValueError)` handles only an exception of that type,
+and `f` takes that type. Any other exception passes it and goes on to the next
+errorer. Without `a_type` it handles every `Exception`. P2300 picks the handler
+by overload on the error's type, and here the type is given.
+
+`stopped_as_optional.T()()` and `stopped_as_error.T()(exception)` are stoppers.
+The first returns `None` for a stop, so a `sender.T[A]` becomes a
+`sender.T[A | None]`, where P2300 wraps the value in an `optional`. The second
+raises the exception for a stop, while the `CancelledError` is being handled,
+and leaves the sender's type alone.
+
 `when_all.T()(sender_t, ...)` is a sender of a tuple with one value from each
 sender, in order. Up to five senders keep a type each, as in
 `sender.T[tuple[int, str]]`, and more than five must share one type and give a
@@ -308,8 +320,6 @@ join is checked when it is made and the stored chain forgets the types.
   return is dropped.
 - **Environment and stop tokens:** there is no receiver environment and no stop
   token. A stop is only a `CancelledError`.
-- **Typed `upon_error`:** `errorer.T` matches on `a_type`, but `upon_error`
-  always uses `Exception`.
 - **Unused parts:** nothing reads a sender's `State` yet.
 - **Inference at connect:** in a context that expects `object`, such as
   `print(await connector.T.of_sender_t(sender_t))`, mypy solves the sender's
