@@ -12,6 +12,7 @@ __all__ = [
     'let_value',
     'receiver',
     'schedule',
+    'schedule_after',
     'scheduler',
     'sender',
     'starts_on',
@@ -25,6 +26,7 @@ __all__ = [
     'upon_error',
     'upon_stopped',
     'when_all',
+    'when_any',
 ]
 
 lazy from . import (
@@ -41,6 +43,7 @@ lazy from . import (
     let_value,
     receiver,
     schedule,
+    schedule_after,
     scheduler,
     sender,
     starts_on,
@@ -54,4 +57,5 @@ lazy from . import (
     upon_error,
     upon_stopped,
     when_all,
+    when_any,
 )

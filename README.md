@@ -184,6 +184,8 @@ into `None`, and `stopped_as_error.T()(exception)` turns it into an error.
 
 `when_all.T()(sender_t, ...)` is a sender of a tuple with each sender's value,
 in order. In `stranded.a` the senders run at the same time.
+`when_any.T()(sender_t, ...)` is a sender of the value of the first sender to
+end, and stops the others.
 
 In `stranded.a`, a `scheduler.T(abstract_event_loop=...)` stands for an event
 loop. `schedule.T()(scheduler_t)` starts a pipeline on that loop,
@@ -191,8 +193,10 @@ loop. `schedule.T()(scheduler_t)` starts a pipeline on that loop,
 `sender_t | continues_on.T()(scheduler_t)` moves the rest of a pipeline to it.
 A sender can be awaited directly: `await sender_t`.
 
-`sender_t | timeout.T()(datetime.timedelta(seconds=1))` gives the sender that
-long to end. After that its steps are stopped and it raises `TimeoutError`.
+`schedule_after.T()(scheduler_t, timedelta)` starts a pipeline on a loop after
+a wait. `sender_t | timeout.T()(datetime.timedelta(seconds=1))` gives the
+sender that long to end. After that its steps are stopped and it raises
+`TimeoutError`.
 
 `src/stranded/a/execution/DESIGN.md` describes how the pipeline maps onto
 P2300 and where it differs.

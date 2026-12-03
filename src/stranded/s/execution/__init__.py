@@ -19,6 +19,7 @@ __all__ = [
     'upon_error',
     'upon_stopped',
     'when_all',
+    'when_any',
 ]
 
 lazy from . import (
@@ -42,4 +43,5 @@ lazy from . import (
     upon_error,
     upon_stopped,
     when_all,
+    when_any,
 )

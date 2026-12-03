@@ -20,7 +20,9 @@ below. `stranded.s.execution` has the same design for plain functions. See
 | `let_value.T()(f)`, `let_error.T()(f)`, `let_stopped.T()(f)` | `let_value(f)`, `let_error(f)`, `let_stopped(f)` |
 | `when_all.T()(sender_t, ...)` | `when_all(sndrs...)` |
 | `stopped_as_optional.T()()`, `stopped_as_error.T()(exception)` | `stopped_as_optional()`, `stopped_as_error(e)` |
-| `timeout.T()(timedelta)` | none; `stop_when` and `when_any` with `schedule_after` in libunifex and stdexec |
+| `when_any.T()(sender_t, ...)` | none; `when_any` in stdexec |
+| `schedule_after.T()(scheduler_t, timedelta)` | none; `schedule_after` in libunifex and stdexec |
+| `timeout.T()(timedelta)` | none; `stop_when`, or `when_any` with `schedule_after`, in those libraries |
 | `scheduler.T` | scheduler |
 | `schedule.T()(scheduler_t)` | `schedule(sch)` |
 | `continues_on.T()(scheduler_t)` | `continues_on(sch)` |
@@ -216,6 +218,14 @@ sender, in order. Up to five senders keep a type each, as in
 have finished `when_all` raises that exception or `CancelledError`. Cancelling
 the awaiting task cancels every sender.
 
+`when_any.T()(sender_t, ...)` is a sender of the value of the first sender to
+end, and takes at least one. It is not in P2300 and follows stdexec's. Up to
+five senders give a sender of the union of their types, and more than five must
+share one type. Each sender runs in its own task. The first to end with a value
+or an error cancels the others, and once they have finished `when_any` returns
+that value or raises that exception. A sender that stops doesn't end it. If
+every sender stops, it raises the first sender's `CancelledError`.
+
 ## Timeouts
 
 `sender_t | timeout.T()(timedelta)` is a sender of the same type that gives
@@ -236,6 +246,11 @@ sender to it makes a new sender whose source awaits the old one inside
 
 Steps after the timeout are not timed. A `timeouter.T` is not a coordinator,
 so it pipes onto a sender but doesn't join with coordinators.
+
+`schedule_after.T()(scheduler_t, timedelta)` is `schedule` followed by a wait
+of that long on the scheduler's loop. With `when_any` it times a sender out
+the way those libraries do: race the sender against a `schedule_after` whose
+next step raises.
 
 ## Schedulers
 
@@ -339,10 +354,13 @@ join is checked when it is made and the stored chain forgets the types.
   connector routes it to `set_stopped` first, so no errorer catches a stop, even
   one for `CancelledError`. A stopper takes that error and runs while it is being
   handled, so a bare `raise` re-raises it. There is no cancel count.
-- It has no `schedule`, `scheduler`, `continues_on`, `starts_on` or
-  `timeout`, and a sender can't be called in place of its connector.
+- It has no `schedule`, `schedule_after`, `scheduler`, `continues_on`,
+  `starts_on` or `timeout`, and a sender can't be called in place of its
+  connector.
 - `when_all` runs its senders one after another, and no later sender runs
   once one fails or stops.
+- `when_any` runs its senders one after another until one ends with a value
+  or an error.
 
 ## Rules
 
