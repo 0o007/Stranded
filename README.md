@@ -191,6 +191,9 @@ loop. `schedule.T()(scheduler_t)` starts a pipeline on that loop,
 `sender_t | continues_on.T()(scheduler_t)` moves the rest of a pipeline to it.
 A sender can be awaited directly: `await sender_t`.
 
+`sender_t | timeout.T()(datetime.timedelta(seconds=1))` gives the sender that
+long to end. After that its steps are stopped and it raises `TimeoutError`.
+
 `src/stranded/a/execution/DESIGN.md` describes how the pipeline maps onto
 P2300 and where it differs.
 
